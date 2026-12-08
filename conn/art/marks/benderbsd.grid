@@ -1,4 +1,4 @@
-# BenderBSD visor-eyes mark, 32x32 (design: agy, 2026-12-08). key=#rrggbb, one key per pixel,
+# BenderBSD visor-eyes mark, 32x32 (original design, 2026-12-08). key=#rrggbb, one key per pixel,
 # "." is transparent. Baked by tools/bake_image.py into mark_benderbsd.c.
 .=none
 K=#000000

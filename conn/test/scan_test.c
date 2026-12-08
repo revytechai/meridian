@@ -32,6 +32,7 @@ static void row_text(const ConnGrid *g, INTN row, INTN col, char *out, UINTN cap
 #define ENTRY_NAME_COL 5
 #define ENTRY_SUB_COL 23
 #define RELEASE_ENTRIES 3
+#define UPSTREAM_ENTRIES 10
 
 static void scan_with(int profile, ConnEntryList *list)
 {
@@ -45,8 +46,9 @@ static void test_upstream_profile(void)
 {
     ConnEntryList l;
     scan_with(CONN_PREVIEW_UPSTREAM, &l);
-    CHECK(l.count == conn_mock_entry_count(CONN_PREVIEW_UPSTREAM),
-          "upstream's sample menu keeps all its entries");
+    // The pin is upstream's sample menu (host/scan_mock.c, MOCK): ten systems.
+    CHECK(l.count == UPSTREAM_ENTRIES, "upstream's sample menu still has its ten entries");
+    CHECK(l.count == conn_mock_entry_count(CONN_PREVIEW_UPSTREAM), "and the mock reports the same count");
     CHECK(strcmp(l.entry[0].name, "MACOS GOLDEN GATE") == 0, "and still starts with macOS");
 }
 
@@ -109,10 +111,24 @@ static void test_theme_picks_its_menu(void)
         scan_with(conn_mock_profile, &l);
         CHECK(strcmp(l.entry[0].name, "CLOUDBSD") == 0, release[i]->name);
     }
+    // Every theme in the table is listed once, under the menu it should get: a
+    // theme added without stating its menu fails here, wherever it sits.
     for (UINTN i = 0; i < CONN_THEME_COUNT; i++) {
-        BOOLEAN is_upstream = i < ARRAY_SIZE(upstream);
-        CHECK(conn_themes[i]->preview == (is_upstream ? CONN_PREVIEW_UPSTREAM : CONN_PREVIEW_CLOUDBSD),
-              conn_themes[i]->name);
+        UINTN listed = 0;
+        for (UINTN j = 0; j < ARRAY_SIZE(upstream); j++)
+            if (conn_themes[i] == upstream[j]) {
+                listed++;
+                CHECK(upstream[j]->preview == CONN_PREVIEW_UPSTREAM, upstream[j]->name);
+            }
+        for (UINTN j = 0; j < ARRAY_SIZE(release); j++)
+            if (conn_themes[i] == release[j]) {
+                listed++;
+                CHECK(release[j]->preview == CONN_PREVIEW_CLOUDBSD, release[j]->name);
+            }
+        if (listed != 1)
+            printf("  %s: list it once, in upstream[] or release[] of test_theme_picks_its_menu\n",
+                   conn_themes[i]->name);
+        CHECK(listed == 1, "every theme is listed exactly once");
     }
 }
 

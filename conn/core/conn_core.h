@@ -98,20 +98,15 @@ typedef struct
 
 #define CONN_WORDMARK_PARTS 3
 #define CONN_HEADER_BRAND_COL 3
-// The title and the tagline sit this many cells apart (21 cells of "BOOT MANAGER . CONN" plus a gap).
+// Cells between the title and the tagline: "BOOT MANAGER . CONN" is 21 wide with its gap.
 #define CONN_HEADER_LABEL_GAP 21
-// The grid row of the first menu entry; the next entries follow row by row.
+// The grid row of the first menu entry.
 #define CONN_MENU_FIRST_ROW 4
 #define CONN_SPLASH_COL 50
 #define CONN_SPLASH_ROW 18
 
-// The sample menu the host renderer shows a theme against (the firmware never
-// reads it): upstream's, or what a CloudBSD release lists.
-typedef enum
-{
-    CONN_PREVIEW_UPSTREAM = 0,
-    CONN_PREVIEW_CLOUDBSD,
-} ConnPreview;
+// The sample menu the host renderer shows a theme against (the firmware never reads it).
+typedef enum { CONN_PREVIEW_UPSTREAM = 0, CONN_PREVIEW_CLOUDBSD } ConnPreview;
 
 // Colour roles. sel_bg fills the selected row, index numbers the unselected
 // ones, alert marks a failure. The wordmark (an image, text parts, or both in
@@ -139,14 +134,13 @@ typedef struct
     .bg = (bg_), .frame = (frame_), .text = (text_), .dim = (dim_), .hi = (hi_), \
     .sel_bg = (sel_), .index = (index_), .alert = (alert_)
 
-// The same eight roles given as 0xRRGGBB literals.
+// The eight roles as 0xRRGGBB literals.
 #define CONN_THEME_HEX(bg_, frame_, text_, dim_, hi_, sel_, index_, alert_) \
     CONN_THEME_COLOURS(CONN_HEX(bg_), CONN_HEX(frame_), CONN_HEX(text_), CONN_HEX(dim_), \
                        CONN_HEX(hi_), CONN_HEX(sel_), CONN_HEX(index_), CONN_HEX(alert_))
 
-// The text colour and fill colour (see ConnEfiPair) of a colour in a theme: its
-// own role pair, else the framework's accent colours, else light gray on black.
-// theme may be NULL: only the framework colours are known then.
+// The console pair of a colour: its theme role's, else the framework's, else light gray on black.
+// theme may be NULL.
 UINT8 conn_efi_fg(const ConnTextTheme *theme, ConnColor c);
 UINT8 conn_efi_bg(const ConnTextTheme *theme, ConnColor c);
 
@@ -375,7 +369,7 @@ typedef struct
     ConnCell cell[CONN_ROWS][CONN_COLS];
     // Set by the menu screen only: widget and screensaver grids never carry art.
     BOOLEAN draw_art;
-    // The theme the grid was cleared with: its colours get their console pairs from it.
+    // The theme the grid was cleared with: its colours' console pairs.
     const ConnTextTheme *theme;
 } ConnGrid;
 

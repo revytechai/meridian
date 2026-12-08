@@ -3,7 +3,7 @@
 //
 // BenderBSD: a back-room casino look in brushed robot steel, parchment eyes
 // and green felt. The design (colours, layout, the 32x32 visor-eyes mark) is
-// original, drawn for this theme by agy on 2026-12-08; it uses no artwork
+// original, drawn for this theme on 2026-12-08; it uses no artwork
 // from any show. Roles:
 //   bg #0b1212 visor interior   frame #a6c1d6 brushed metal
 //   text #c8deec metal highlight   dim #7ca4bd metal shadow

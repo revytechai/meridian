@@ -1,4 +1,4 @@
-# Wickvale lantern-explorer mark, 32x32 (original design: agy, 2026-12-08). key=#rrggbb,
+# Wickvale lantern-explorer mark, 32x32 (original design, 2026-12-08). key=#rrggbb,
 # one key per pixel, "." is transparent. Baked by tools/bake_image.py into mark_wickvale.c.
 .=none
 K=#2B2552

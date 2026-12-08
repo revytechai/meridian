@@ -4,10 +4,10 @@
 // HackMiami: the HackMiami boot look. Black ground, steel-grey frame and
 // the HackMiami orange, on a CRT pass. The header carries the official
 // HackMiami wordmark image (hackmiami-wordmark.png from the HackMiami brand
-// assets in cloudbsd-desktop profiles/hackmiami/branding/boot, baked by
-// tools/bake_image.py into hackmiami_wordmark.c), followed by the year mark
-// printed literally as "%27" (brand rule 1: never 'NN, never a bare 27).
-// Roles (design: agy, 2026-12-08):
+// assets, baked by tools/bake_image.py into hackmiami_wordmark.c), followed by
+// the year mark printed literally as "%27" (brand rule 1: never 'NN, never a
+// bare 27).
+// Roles:
 //   bg #000000   frame #808080 steel ring   text #D8D8D8   dim #8E8E8E
 //   hi #FF7A00 orange   sel_bg #331900 burnt brown   index #8E8E8E
 //   alert #FF7A00 (the palette has no red)

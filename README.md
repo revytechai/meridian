@@ -65,9 +65,9 @@ HACKMIAMI, BENDERBSD or WICKVALE).
 
 On a firmware text console a theme can only show the 16 EFI colours. Each theme
 file declares, with `CONN_THEME_CONSOLE`, the text and fill colour of each of its
-eight colour roles; a colour that is not a role of the theme falls back to the
-shared accent colours, then to light gray on black. A new theme never edits the
-framework for this.
+eight colour roles, in the order of `CONN_THEME_COLOURS` in `conn_core.h`; a
+colour that is not a role of the theme falls back to the shared accent colours,
+then to light gray on black. A new theme never edits the framework for this.
 
 ## Features
 
