@@ -154,6 +154,7 @@ extern const ConnTextTheme CONN_TXT_C64;
 extern const ConnTextTheme CONN_TXT_CLOUDBSD;
 extern const ConnTextTheme CONN_TXT_HACKMIAMI;
 extern const ConnTextTheme CONN_TXT_BENDERBSD;
+extern const ConnTextTheme CONN_TXT_WICKVALE;
 
 // Theme ids index conn_themes[] and are stored in NVRAM: never renumber.
 enum
@@ -164,6 +165,7 @@ enum
     CONN_THEME_CLOUDBSD,
     CONN_THEME_HACKMIAMI,
     CONN_THEME_BENDERBSD,
+    CONN_THEME_WICKVALE,
     CONN_THEME_COUNT
 };
 extern const ConnTextTheme *const conn_themes[CONN_THEME_COUNT];

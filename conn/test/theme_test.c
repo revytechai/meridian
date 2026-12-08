@@ -362,6 +362,22 @@ static void test_benderbsd(void)
     CHECK(g.cell[1][34].ch == 'U', "the tagline UNIT 22 sits after the title");
 }
 
+// Wickvale: an original game theme, a lantern-lit pixel-quest realm.
+static void test_wickvale(void)
+{
+    const ConnTextTheme *th = conn_themes[CONN_THEME_WICKVALE];
+    static const UINT32 roles[8] = {0x121024, 0x6C8AE0, 0xF4EFE2, 0x9DA5C9,
+                                    0xFFC845, 0x2B2552, 0x6C8AE0, 0xFFC845};
+    check_theme(th, "Wickvale", roles, TRUE);
+    CHECK(th->wordmark[0].text != NULL && strcmp(th->wordmark[0].text, "WICKVALE") == 0 &&
+              th->wordmark[1].text == NULL,
+          "the wordmark reads WICKVALE");
+    CHECK(th->tagline != NULL && strcmp(th->tagline, "REALM") == 0, "the tagline is REALM");
+    CHECK(th->splash != NULL, "Wickvale carries a splash mark");
+    if (th->splash != NULL)
+        check_image(th->splash, MARK_SIDE, MARK_SIDE, "the Wickvale mark is 96x96");
+}
+
 // HackMiami: the official wordmark image and the year mark printed
 // literally as "%27" (brand rule 1): percent sign, then 27.
 static void test_hackmiami(void)
@@ -430,10 +446,11 @@ int main(void)
     test_efi_table();
     test_hackmiami();
     test_benderbsd();
+    test_wickvale();
     test_efi_all_themes();
 
     if (fails == 0)
-        printf("PASS  theme_test (roles, wordmark, art, text-mode table, HackMiami, BenderBSD)\n");
+        printf("PASS  theme_test (roles, wordmark, art, text-mode table, HackMiami, BenderBSD, Wickvale)\n");
     else
         printf("FAIL  theme_test: %d assertion(s)\n", fails);
     return fails == 0 ? 0 : 1;

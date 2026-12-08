@@ -133,13 +133,16 @@ static const UINT32 efi_map[] = {
     0x0A0A0A00, // 0A0A0A: black text, black fill
     0x0B121200, // 0B1212: black text, black fill
     0x0F172A00, // 0F172A: black text, black fill
+    0x12102400, // 121024: black text, black fill
     0x12472D22, // 12472D: green text, green fill
     0x1E293B77, // 1E293B: lgray text, lgray fill
     0x22D3EEB3, // 22D3EE: lcyan text, cyan fill
+    0x2B255211, // 2B2552: blue text, blue fill
     0x33190066, // 331900: brown text, brown fill
     0x4488CC91, // 4488CC: lblue text, blue fill
     0x66CCCCB3, // 66CCCC: lcyan text, cyan fill
     0x6B728080, // 6B7280: dgray text, black fill
+    0x6C8AE091, // 6C8AE0: lblue text, blue fill
     0x7788DD91, // 7788DD: lblue text, blue fill
     0x7CA4BDB3, // 7CA4BD: lcyan text, cyan fill
     0x80808087, // 808080: dgray text, lgray fill
@@ -147,6 +150,7 @@ static const UINT32 efi_map[] = {
     0x99CCEEB3, // 99CCEE: lcyan text, cyan fill
     0x99DDBBA2, // 99DDBB: lgreen text, green fill
     0x9CA3AF77, // 9CA3AF: lgray text, lgray fill
+    0x9DA5C977, // 9DA5C9: lgray text, lgray fill
     0xA6C1D6B3, // A6C1D6: lcyan text, cyan fill
     0xB9C0CC70, // B9C0CC: lgray text, black fill
     0xC8DEECF7, // C8DEEC: white text, lgray fill
@@ -157,11 +161,13 @@ static const UINT32 efi_map[] = {
     0xD8D8D877, // D8D8D8: lgray text, lgray fill
     0xDD8899D5, // DD8899: lmagenta text, magenta fill
     0xDDBB33E6, // DDBB33: yellow text, brown fill
+    0xF4EFE2F7, // F4EFE2: white text, lgray fill
     0xF5A623E6, // F5A623: yellow text, brown fill
     0xFF4500C4, // FF4500: lred text, red fill
     0xFF7A00E6, // FF7A00: yellow text, brown fill
     0xFF8866C4, // FF8866: lred text, red fill
     0xFF9933E6, // FF9933: yellow text, brown fill
+    0xFFC845E6, // FFC845: yellow text, brown fill
     0xFFCC66E6, // FFCC66: yellow text, brown fill
     0xFFCC99E6, // FFCC99: yellow text, brown fill
     0xFFFBC7E6, // FFFBC7: yellow text, brown fill
