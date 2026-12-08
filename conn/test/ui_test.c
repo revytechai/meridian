@@ -77,6 +77,12 @@ int main(void) {
     CHECK(model.ui.autoboot && !model.ui.cancelled, "init arms auto-boot");
     CHECK(model.ui.countdown_s == CONN_AUTOBOOT_SECONDS, "init countdown = 5");
 
+    // The header spinner draws globe_frame; init has to set it, because a
+    // caller that never ticked would otherwise paint whatever the stack held.
+    memset(&model, 0xFF, sizeof model);
+    conn_model_init(&model, &l);
+    CHECK(model.globe_frame == 0, "init resets the header spinner frame");
+
     conn_model_init(&model, &l);
     CHECK(conn_update(&model, &l, conn_event_key(CONN_KEY_DOWN, 0)) == CONN_ACT_REDRAW, "down redraws");
     CHECK(model.ui.selected == 3, "down moves selection");
