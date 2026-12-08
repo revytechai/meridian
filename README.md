@@ -11,7 +11,9 @@ mockup: `make -C conn render-themes` builds the compositor as an ordinary host
 program, runs it against a mock scan and writes the framebuffer out as a PNG.
 The same code path draws it on hardware over GOP or UGA.
 
-Themes are cycled with `T` at the menu. ATARI above, then PDP and C64 (the CloudBSD theme has its own section below):
+Themes are cycled with `T` at the menu. ATARI is shown above; PDP and C64
+are upstream's other two. The four after them are ours, for CloudBSD
+releases (see the gallery below).
 
 | PDP | C64 |
 | --- | --- |
@@ -30,8 +32,7 @@ menu pane. It is flat, with no scanlines. Its colours come from the CloudBSD bra
 palette; `conn/core/theme_cloudbsd.c` names the source of each one. The orb
 head only draws while the menu is short enough to leave its corner free.
 
-It is the fourth theme in the `T` cycle. A release build makes
-it the default for a fresh install, without changing the default for anyone
+It is the fourth theme in the `T` cycle. A release build makes it the default for a fresh install, without changing the default for anyone
 else, by naming it at build time:
 
 ```
@@ -41,6 +42,26 @@ gmake -C conn THEME=CLOUDBSD render         # host render
 
 Leave `CONN_DEFAULT_THEME` unset and the default stays ATARI. A theme chosen
 with `T` is stored in NVRAM and wins over the build default.
+
+### Release themes
+
+Our four themes are rendered by the same host build, against the menu a
+CloudBSD release lists (CloudBSD 16.0-CURRENT in its boot environments and one
+other system); upstream's themes above keep upstream's sample menu. Run
+`make render-themes` to regenerate every image.
+
+| Theme | Look | Screenshot |
+| --- | --- | --- |
+| CloudBSD | navy ground, brand blue frame, orb head, flat | ![CloudBSD](.github/media/conn-cloudbsd.png) |
+| HackMiami | black, steel grey and orange, official wordmark image, CRT | ![HackMiami](.github/media/conn-hackmiami.png) |
+| BenderBSD | brushed steel, parchment eyes, green felt, CRT | ![BenderBSD](.github/media/conn-benderbsd.png) |
+| Wickvale | an original lantern-lit pixel-quest theme, CRT | ![Wickvale](.github/media/conn-wickvale.png) |
+
+Each theme lives in its own `conn/core/theme_*.c`, with the source of its
+colours and art named in the file header. Pixel marks are `conn/art/marks/*.grid`
+and pictures are PNGs, both baked into C by `conn/tools/bake_image.py`. Any of
+the four can be the build default with `CONN_DEFAULT_THEME` (CLOUDBSD,
+HACKMIAMI, BENDERBSD or WICKVALE).
 
 ## Features
 
