@@ -14,56 +14,6 @@
 
 #define VISIBLE_ROWS CONN_MENU_PAGE_ROWS
 
-const ConnTextTheme CONN_TXT_EFI = {
-    .bg = CONN_RGB(0, 0, 0),
-    .frame = CONN_AMBER,
-    .text = CONN_RGB(0xB9, 0xC0, 0xCC),
-    .dim = CONN_RGB(0x6B, 0x72, 0x80),
-    .hi = CONN_AMBER,
-    .name = "EFI",
-    .accents = TRUE,
-    .crt = FALSE,
-};
-
-const ConnTextTheme CONN_TXT_ATARI = {
-    .bg = CONN_RGB(0x02, 0x12, 0x0A),
-    .frame = CONN_RGB(0x33, 0xE0, 0x6B),
-    .text = CONN_RGB(0x46, 0xFF, 0x80),
-    .dim = CONN_RGB(0x1E, 0x9A, 0x50),
-    .hi = CONN_RGB(0xA8, 0xFF, 0xC6),
-    .name = "ATARI",
-    .accents = FALSE,
-    .crt = TRUE,
-};
-
-const ConnTextTheme CONN_TXT_PDP = {
-    .bg = CONN_RGB(0x07, 0x04, 0x00),
-    .frame = CONN_RGB(0xCC, 0x77, 0x00),
-    .text = CONN_RGB(0xFF, 0xA5, 0x00),
-    .dim = CONN_RGB(0x88, 0x50, 0x00),
-    .hi = CONN_RGB(0xFF, 0xDD, 0x88),
-    .name = "PDP",
-    .accents = FALSE,
-    .crt = TRUE,
-};
-
-const ConnTextTheme CONN_TXT_C64 = {
-    .bg = CONN_RGB(0x00, 0x00, 0xAA),
-    .frame = CONN_RGB(0x55, 0x55, 0xFF),
-    .text = CONN_RGB(0x77, 0x77, 0xFF),
-    .dim = CONN_RGB(0x33, 0x33, 0xCC),
-    .hi = CONN_RGB(0xAA, 0xAA, 0xFF),
-    .name = "C64",
-    .accents = FALSE,
-    .crt = FALSE,
-};
-
-const ConnTextTheme *const conn_themes[CONN_THEME_COUNT] = {
-    &CONN_TXT_ATARI,
-    &CONN_TXT_PDP,
-    &CONN_TXT_C64,
-};
-
 #define BX_H 0x2500
 #define BX_V 0x2502
 #define BX_TL 0x250C
@@ -250,7 +200,7 @@ static VOID put_entry(ConnGrid *g, INTN row, INTN num, const ConnEntry *e,
     INTN part_col = (RAIL_COL - 1) - ucs_len(e->part);
 
     if (selected) {
-        ConnColor selbg = th->accents ? e->accent : th->frame;
+        ConnColor selbg = th->accents ? e->accent : th->sel_bg;
         ConnColor ink = conn_contrast(selbg);
         for (INTN c = 1; c <= RAIL_COL - 1; c++)
             set_cell(g, c, row, 0x20, ink, selbg, TRUE);
@@ -263,11 +213,12 @@ static VOID put_entry(ConnGrid *g, INTN row, INTN num, const ConnEntry *e,
         puts_at(g, 5, row, name, tc, TRANSPARENT, FALSE);
         puts_at(g, 23, row, sub, tc, TRANSPARENT, FALSE);
         puts_at(g, part_col, row, e->part, tc, TRANSPARENT, FALSE);
-        put_index(g, row, num, mark, th->accents ? e->accent : th->frame, TRANSPARENT, TRUE);
+        put_index(g, row, num, mark, th->accents ? e->accent : th->index, TRANSPARENT, TRUE);
     }
 }
 
 VOID conn_grid_clear(ConnGrid *g, const ConnTextTheme *th) {
+    g->draw_art = FALSE;
     for (INTN r = 0; r < CONN_ROWS; r++)
         for (INTN c = 0; c < CONN_COLS; c++)
             set_cell(g, c, r, 0x20, th->text, TRANSPARENT, FALSE);
@@ -445,6 +396,31 @@ static VOID conn_build_saver_grid(ConnGrid *g, const ConnEntryList *list, const 
     puts_center(g, CONN_ROWS - 2, "first local key wakes only", fr, TRANSPARENT, FALSE);
 }
 
+// Header geometry: the brand starts at col 3, the title follows one blank
+// cell after it, and the tagline sits HEADER_LABEL_GAP cells after the title
+// start (21 cells of "BOOT MANAGER . CONN" plus a gap; col 12 -> col 33 in the
+// unbranded header).
+#define HEADER_LABEL_GAP 21
+
+// Prints the brand at the top-left and returns the column the title starts at.
+// A theme with no wordmark keeps the MERIDIAN name.
+static INTN put_header_brand(ConnGrid *g, const ConnTextTheme *th)
+{
+    INTN col = CONN_HEADER_BRAND_COL;
+    if (th->wordmark_art == NULL && th->wordmark[0].text == NULL) {
+        puts_at(g, col, 1, "MERIDIAN", th->frame, TRANSPARENT, TRUE);
+        return 12;
+    }
+    // The image itself is drawn by conn_text_to_gop(); reserve its cells.
+    if (th->wordmark_art != NULL)
+        col += (INTN)th->wordmark_art_cols;
+    for (UINTN i = 0; i < CONN_WORDMARK_PARTS && th->wordmark[i].text != NULL; i++) {
+        puts_at(g, col, 1, th->wordmark[i].text, th->wordmark[i].ink, TRANSPARENT, TRUE);
+        col += ucs_len(th->wordmark[i].text);
+    }
+    return col + 1;
+}
+
 VOID conn_build_text_grid(ConnGrid *g, const ConnEntryList *list,
                           const ConnModel *model, const ConnTextTheme *th) {
     const ConnUiState *st = &model->ui;
@@ -457,6 +433,7 @@ VOID conn_build_text_grid(ConnGrid *g, const ConnEntryList *list,
 
     conn_grid_clear(g, th);
     conn_grid_frame(g, th);
+    g->draw_art = TRUE;
 
     set_cell(g, RAIL_COL, 2, BX_TD, fr, TRANSPARENT, FALSE);
     for (INTN r = 3; r <= CONN_ROWS - 4; r++)
@@ -490,10 +467,15 @@ VOID conn_build_text_grid(ConnGrid *g, const ConnEntryList *list,
             set_cell(g, CONN_COLS - 2, CONN_ROWS - 4, 0x2193, th->dim, TRANSPARENT, FALSE);
     }
 
-    puts_at(g, 3, 1, "MERIDIAN", fr, TRANSPARENT, TRUE);
-    puts_at(g, 12, 1, "BOOT MANAGER \xC2\xB7 CONN", tc, TRANSPARENT, FALSE);
-    if (th->name != NULL)
-        puts_at(g, 33, 1, th->name, th->dim, TRANSPARENT, FALSE);
+    {
+        INTN title_col = put_header_brand(g, th);
+        puts_at(g, title_col, 1, "BOOT MANAGER \xC2\xB7 CONN", tc, TRANSPARENT, FALSE);
+        const char *label = th->wordmark[0].text != NULL || th->wordmark_art != NULL
+                                ? th->tagline
+                                : th->name;
+        if (label != NULL)
+            puts_at(g, title_col + HEADER_LABEL_GAP, 1, label, th->dim, TRANSPARENT, FALSE);
+    }
 
     if (list->res[0] != '\0') {
         UINTN rl = 0;
@@ -529,7 +511,7 @@ VOID conn_build_text_grid(ConnGrid *g, const ConnEntryList *list,
     // Right-aligned to col 76, mirroring the hint row's left margin of 3. The
     // hint above ends at col 55, so anything starting before 56 clips it.
     if (st->status == CONN_UI_LAUNCH_FAILED) {
-        puts_at(g, CONN_COLS - 16, CONN_ROWS - 2, "launch failed", th->hi, TRANSPARENT, TRUE);
+        puts_at(g, CONN_COLS - 16, CONN_ROWS - 2, "launch failed", th->alert, TRANSPARENT, TRUE);
     } else if (st->autoboot && !st->cancelled) {
         char rb[16];
         const char *p = "auto-boot 00:"; UINTN j = 0;

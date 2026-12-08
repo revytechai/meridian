@@ -4,21 +4,12 @@
 #include "conn_core.h"
 #include <stdio.h>
 #include <string.h>
+#include "conn_test_helpers.h"
 
 static int fails = 0;
 #define CHECK(c, msg) do { if (!(c)) { printf("  FAIL: %s\n", msg); fails++; } } while (0)
 
 #define BOOT_SCROLL_COL 58
-
-static void mklist(ConnEntryList *l, UINTN n) {
-    memset(l, 0, sizeof *l);
-    l->count = n; l->default_index = 0; l->allow_autoboot = (n > 0);
-    for (UINTN i = 0; i < n; i++) {
-        snprintf(l->entry[i].name, sizeof l->entry[i].name, "OS %lu", (unsigned long)(i + 1));
-        l->entry[i].sub[0] = 0; l->entry[i].part[0] = 0; l->entry[i].loader[0] = 0;
-        l->entry[i].accent = CONN_ICE; l->entry[i].locked = FALSE;
-    }
-}
 
 static int selected_screen_row(const ConnGrid *g) {
     int found = -1, hits = 0;

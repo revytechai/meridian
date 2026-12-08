@@ -113,6 +113,8 @@
     conn/core/widget_list.c
     conn/core/widget_panel.c
     conn/core/text_gop.c
+    conn/core/themes.c
+    conn/core/theme_cloudbsd.c
     conn/efi/text_conout.c
     conn/efi/pointer.c
     conn/core/ui.c

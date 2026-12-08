@@ -40,6 +40,8 @@ typedef UINT32 ConnColor;
     ((ConnColor)(0xFF000000u | ((UINT32)(r) << 16u) | ((UINT32)(g) << 8u) | (UINT32)(b)))
 #define CONN_RGBA(r, g, b, a)                                                                      \
     ((ConnColor)(((UINT32)(a) << 24u) | ((UINT32)(r) << 16u) | ((UINT32)(g) << 8u) | (UINT32)(b)))
+// A colour from a 0xRRGGBB literal.
+#define CONN_HEX(rgb) CONN_RGB(((rgb) >> 16) & 0xFF, ((rgb) >> 8) & 0xFF, (rgb) & 0xFF)
 #define CONN_A(c) (((c) >> 24) & 0xFF)
 #define CONN_R(c) (((c) >> 16) & 0xFF)
 #define CONN_G(c) (((c) >> 8) & 0xFF)
@@ -71,26 +73,112 @@ VOID conn_scanlines(ConnSurface *s, UINT32 opacity_255);
 VOID conn_vignette(ConnSurface *s, UINT32 max_opacity_255);
 ConnColor conn_contrast(ConnColor fill);
 
+// The 16 EFI text-mode colours, in console attribute order.
+enum
+{
+    CONN_EFI_BLACK = 0,
+    CONN_EFI_BLUE,
+    CONN_EFI_GREEN,
+    CONN_EFI_CYAN,
+    CONN_EFI_RED,
+    CONN_EFI_MAGENTA,
+    CONN_EFI_BROWN,
+    CONN_EFI_LGRAY,
+    CONN_EFI_DGRAY,
+    CONN_EFI_LBLUE,
+    CONN_EFI_LGREEN,
+    CONN_EFI_LCYAN,
+    CONN_EFI_LRED,
+    CONN_EFI_LMAGENTA,
+    CONN_EFI_YELLOW,
+    CONN_EFI_WHITE
+};
+
 UINT8 conn_efi_fg(ConnColor c);
 UINT8 conn_efi_bg(ConnColor c);
 
 UINT8 conn_efi_inverse_fg(UINT8 bg_index);
 
+// An RGBA picture drawn over the text grid, row-major, 8 bits per channel.
+typedef struct
+{
+    UINTN w, h;
+    const UINT8 *rgba;
+} ConnImage;
+
+#define CONN_ART_INKS 8
+#define CONN_ART_NO_INK '.'
+
+// A small pixel-art mark: one character per pixel, each character a key into
+// the palette. CONN_ART_NO_INK leaves the pixel alone. The mark is drawn at
+// grid cell (col,row), every pixel scaled up to scale x scale screen pixels.
+typedef struct
+{
+    UINTN cols, rows, scale;
+    INTN col, row;
+    const char *keys;
+    const char *const *grid;
+    ConnColor ink[CONN_ART_INKS];
+} ConnArt;
+
+// One run of the header wordmark: text in its own ink.
+typedef struct
+{
+    const char *text;
+    ConnColor ink;
+} ConnWordPart;
+
+#define CONN_WORDMARK_PARTS 3
+#define CONN_HEADER_BRAND_COL 3
+
+// Colour roles. sel_bg fills the selected row, index numbers the unselected
+// ones, alert marks a failure. The wordmark (an image, text parts, or both in
+// that order) takes the top-left header slot and, when present, the theme-name
+// label gives way to the tagline. splash is optional art for the menu pane.
 typedef struct
 {
     ConnColor bg, frame, text, dim, hi;
+    ConnColor sel_bg, index, alert;
     const char *name;
     BOOLEAN accents;
     BOOLEAN crt;
+    const ConnImage *wordmark_art;
+    UINTN wordmark_art_cols;
+    ConnWordPart wordmark[CONN_WORDMARK_PARTS];
+    const char *tagline;
+    const ConnArt *splash;
 } ConnTextTheme;
+
+// The eight colour roles of a theme, in order: bg frame text dim hi sel_bg index alert.
+#define CONN_THEME_COLOURS(bg_, frame_, text_, dim_, hi_, sel_, index_, alert_) \
+    .bg = (bg_), .frame = (frame_), .text = (text_), .dim = (dim_), .hi = (hi_), \
+    .sel_bg = (sel_), .index = (index_), .alert = (alert_)
 
 extern const ConnTextTheme CONN_TXT_EFI;
 extern const ConnTextTheme CONN_TXT_ATARI;
 extern const ConnTextTheme CONN_TXT_PDP;
 extern const ConnTextTheme CONN_TXT_C64;
+extern const ConnTextTheme CONN_TXT_CLOUDBSD;
 
-#define CONN_THEME_COUNT 3
+// Theme ids index conn_themes[] and are stored in NVRAM: never renumber.
+enum
+{
+    CONN_THEME_ATARI = 0,
+    CONN_THEME_PDP,
+    CONN_THEME_C64,
+    CONN_THEME_CLOUDBSD,
+    CONN_THEME_COUNT
+};
 extern const ConnTextTheme *const conn_themes[CONN_THEME_COUNT];
+
+// The theme a fresh install starts in. A release build names another one:
+//   -DCONN_DEFAULT_THEME=CLOUDBSD   (EDK2: build -D CONN_DEFAULT_THEME=CLOUDBSD)
+#ifndef CONN_DEFAULT_THEME
+#define CONN_DEFAULT_THEME ATARI
+#endif
+#define CONN_THEME_ID_PASTE(n) CONN_THEME_##n
+#define CONN_THEME_ID(n) CONN_THEME_ID_PASTE(n)
+#define CONN_DEFAULT_THEME_ID CONN_THEME_ID(CONN_DEFAULT_THEME)
 
 #define CONN_AMBER CONN_RGB(0xFF, 0x99, 0x33)
 #define CONN_GOLD CONN_RGB(0xFF, 0xCC, 0x66)
@@ -283,6 +371,8 @@ typedef struct
 typedef struct
 {
     ConnCell cell[CONN_ROWS][CONN_COLS];
+    // Set by the menu screen only: widget and screensaver grids never carry art.
+    BOOLEAN draw_art;
 } ConnGrid;
 
 VOID conn_build_text_grid(ConnGrid *g, const ConnEntryList *list, const ConnModel *model,

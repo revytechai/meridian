@@ -11,7 +11,7 @@ mockup: `make -C conn render-themes` builds the compositor as an ordinary host
 program, runs it against a mock scan and writes the framebuffer out as a PNG.
 The same code path draws it on hardware over GOP or UGA.
 
-Three themes ship, cycled with `T` at the menu. ATARI above, then PDP and C64:
+Themes are cycled with `T` at the menu. ATARI above, then PDP and C64 (the CloudBSD theme has its own section below):
 
 | PDP | C64 |
 | --- | --- |
@@ -19,6 +19,28 @@ Three themes ship, cycled with `T` at the menu. ATARI above, then PDP and C64:
 
 ATARI and PDP apply a scanline pass; C64 does not, because a machine that put
 its text on a television had no scanlines to simulate.
+
+### CloudBSD theme
+
+![The Conn boot menu, CloudBSD theme](.github/media/conn-cloudbsd.png)
+
+CloudBSD is the look of the CloudBSD release: navy ground, brand blue frame,
+the two-tone "CloudBSD" wordmark top left and a small cloud mark in the menu
+pane. It is flat, with no scanlines. Its colours come from the CloudBSD brand
+palette; `conn/core/theme_cloudbsd.c` names the source of each one. The cloud
+mark only draws while the menu is short enough to leave its corner free.
+
+It is the fourth theme in the `T` cycle. A release build makes
+it the default for a fresh install, without changing the default for anyone
+else, by naming it at build time:
+
+```
+build -D CONN_DEFAULT_THEME=CLOUDBSD ...    # EDK2 firmware image
+gmake -C conn THEME=CLOUDBSD render         # host render
+```
+
+Leave `CONN_DEFAULT_THEME` unset and the default stays ATARI. A theme chosen
+with `T` is stored in NVRAM and wins over the build default.
 
 ## Features
 

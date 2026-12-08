@@ -13,7 +13,7 @@ static VOID zero_bytes(VOID *ptr, UINTN size)
 }
 
 EFI_STATUS EFIAPI ConnUiRun(ConnFw *Fw) {
-    return ConnUiRunThemed(Fw, &CONN_TXT_ATARI);
+    return ConnUiRunThemed(Fw, conn_themes[CONN_DEFAULT_THEME_ID]);
 }
 
 EFI_STATUS EFIAPI ConnUiRunThemed(ConnFw *Fw, const ConnTextTheme *theme) {

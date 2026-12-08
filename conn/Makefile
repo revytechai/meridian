@@ -20,8 +20,16 @@ CFLAGS   ?= -O2 -std=c11 -ffreestanding -fshort-wchar -Wall -Wextra \
             -I../libstatemachines/include -I../include
 BUILD    := build
 
+# Default theme of a build, by name (ATARI, PDP, C64, CLOUDBSD, ...):
+#   gmake THEME=CLOUDBSD render
+# It reaches only the programs that draw (render, render-themes); the unit
+# tests pin their own defaults.
+THEME    ?=
+THEME_FLAGS := $(if $(THEME),-DCONN_DEFAULT_THEME=$(THEME))
+
+THEMES   := core/themes.c core/theme_cloudbsd.c
 STATE_MACHINE := ../libstatemachines/src/state_machine.c
-CORE     := core/paint.c core/grid.c core/widget_clock.c core/widget_editline.c core/widget_list.c core/widget_panel.c core/text_gop.c core/ui.c core/app.c $(STATE_MACHINE) core/conn_run.c
+CORE     := core/paint.c core/grid.c core/widget_clock.c core/widget_editline.c core/widget_list.c core/widget_panel.c core/text_gop.c $(THEMES) core/ui.c core/app.c $(STATE_MACHINE) core/conn_run.c
 HOST_PNG := host/shim.c host/main_png.c host/png.c host/scan_mock.c
 RENDER_DEPS := $(CORE) $(HOST_PNG) core/conn_core.h core/widget_internal.h efi/efi_env.h core/font_atlas.h
 
@@ -35,13 +43,13 @@ GOLD     := test/golden
 MAGICK   := $(shell command -v magick 2>/dev/null)
 COMPARE  := $(if $(MAGICK),$(MAGICK) compare,compare)
 
-.PHONY: all clean render font splash test golden smoke uitest editlinetest listtest paneltest
+.PHONY: all clean render font splash test golden smoke uitest editlinetest listtest paneltest themetest
 
 all: $(PNGBIN)
 
 # deterministic golden-image path: real engine -> fake GOP -> PNG (no SDL)
 $(PNGBIN): $(RENDER_DEPS) ../include/version.h | $(BUILD)
-	$(CC) $(CFLAGS) -o $@ $(CORE) $(HOST_PNG)
+	$(CC) $(CFLAGS) $(THEME_FLAGS) -o $@ $(CORE) $(HOST_PNG)
 
 $(GOLDBIN): $(RENDER_DEPS) | $(BUILD)
 	$(CC) $(CFLAGS) '-DCONN_FRAME_VERSION="0.0.0"' -o $@ $(CORE) $(HOST_PNG)
@@ -53,7 +61,7 @@ render: $(PNGBIN)
 MEDIA := ../.github/media
 render-themes: $(PNGBIN)
 	@mkdir -p $(MEDIA)
-	@set -e; i=0; for n in atari pdp c64; do \
+	@set -e; i=0; for n in atari pdp c64 cloudbsd; do \
 	  $(PNGBIN) $(BUILD)/theme-$$n.png $$i >/dev/null; \
 	  $(MAGICK) $(BUILD)/theme-$$n.png -strip -colors 64 PNG8:$(MEDIA)/conn-$$n.png; \
 	  echo "  $(MEDIA)/conn-$$n.png"; i=$$((i+1)); \
@@ -64,22 +72,28 @@ render-themes: $(PNGBIN)
 # visual change.
 # pure-core unit tests: update boundary + scroll/selection (no firmware, no Gop)
 uitest: | $(BUILD)
-	@$(CC) $(CFLAGS) -o $(BUILD)/conn-uitest core/paint.c core/grid.c core/widget_clock.c core/ui.c core/app.c $(STATE_MACHINE) test/ui_test.c
+	@$(CC) $(CFLAGS) -o $(BUILD)/conn-uitest core/paint.c core/grid.c $(THEMES) core/widget_clock.c core/ui.c core/app.c $(STATE_MACHINE) test/ui_test.c
 	@$(BUILD)/conn-uitest
 
 editlinetest: | $(BUILD)
-	@$(CC) $(CFLAGS) -o $(BUILD)/conn-editlinetest core/paint.c core/grid.c core/widget_clock.c core/widget_editline.c $(STATE_MACHINE) test/editline_test.c
+	@$(CC) $(CFLAGS) -o $(BUILD)/conn-editlinetest core/paint.c core/grid.c $(THEMES) core/widget_clock.c core/widget_editline.c $(STATE_MACHINE) test/editline_test.c
 	@$(BUILD)/conn-editlinetest
 
 listtest: | $(BUILD)
-	@$(CC) $(CFLAGS) -o $(BUILD)/conn-listtest core/paint.c core/grid.c core/widget_clock.c core/widget_list.c $(STATE_MACHINE) test/list_test.c
+	@$(CC) $(CFLAGS) -o $(BUILD)/conn-listtest core/paint.c core/grid.c $(THEMES) core/widget_clock.c core/widget_list.c $(STATE_MACHINE) test/list_test.c
 	@$(BUILD)/conn-listtest
 
 paneltest: | $(BUILD)
-	@$(CC) $(CFLAGS) -o $(BUILD)/conn-paneltest core/paint.c core/grid.c core/widget_clock.c core/widget_panel.c $(STATE_MACHINE) test/panel_test.c
+	@$(CC) $(CFLAGS) -o $(BUILD)/conn-paneltest core/paint.c core/grid.c $(THEMES) core/widget_clock.c core/widget_panel.c $(STATE_MACHINE) test/panel_test.c
 	@$(BUILD)/conn-paneltest
 
-test: $(GOLDBIN) uitest editlinetest listtest paneltest
+themetest: | $(BUILD)
+	@$(CC) $(CFLAGS) -o $(BUILD)/conn-themetest core/paint.c core/grid.c core/widget_clock.c core/text_gop.c $(THEMES) core/ui.c core/app.c $(STATE_MACHINE) test/theme_test.c
+	@$(BUILD)/conn-themetest
+	@$(CC) $(CFLAGS) -DCONN_DEFAULT_THEME=CLOUDBSD -DCONN_TEST_EXPECT_CLOUDBSD -o $(BUILD)/conn-themetest-default core/paint.c core/grid.c core/widget_clock.c core/text_gop.c $(THEMES) core/ui.c core/app.c $(STATE_MACHINE) test/theme_test.c
+	@$(BUILD)/conn-themetest-default
+
+test: $(GOLDBIN) uitest editlinetest listtest paneltest themetest
 	@$(GOLDBIN) $(BUILD)/_test-crt.png >/dev/null
 	@if $(COMPARE) -metric AE $(BUILD)/_test-crt.png $(GOLD)/text-crt.png null: 2>/dev/null; then \
 	   echo "PASS  text-crt  (pixel-identical to golden)"; \
