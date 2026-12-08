@@ -57,7 +57,7 @@ preflight-render:
 
 test: preflight
 	$(GMAKE) -C $(CONN) test EDK2=$$(cd $(EDK2) && pwd)
-	sh $(CONN)/test/root_makefile_test.sh
+	MAKE_PROG='$(MAKE)' sh $(CONN)/test/root_makefile_test.sh
 
 render-themes: preflight preflight-render
 	$(GMAKE) -C $(CONN) render-themes EDK2=$$(cd $(EDK2) && pwd)
