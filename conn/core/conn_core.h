@@ -99,11 +99,16 @@ UINT8 conn_efi_bg(ConnColor c);
 
 UINT8 conn_efi_inverse_fg(UINT8 bg_index);
 
-// An RGBA picture drawn over the text grid, row-major, 8 bits per channel.
+// An RGBA picture drawn over the text grid. Pixels run row-major and are
+// stored as run-length records of CONN_IMAGE_RECORD bytes: a run length
+// (1..255 pixels) then the red, green, blue and alpha of every pixel in it.
+// conn/tools/bake_image.py writes these.
+#define CONN_IMAGE_RECORD 5
 typedef struct
 {
     UINTN w, h;
-    const UINT8 *rgba;
+    const UINT8 *rle;
+    UINTN rle_len;
 } ConnImage;
 
 #define CONN_ART_INKS 8
@@ -159,6 +164,7 @@ extern const ConnTextTheme CONN_TXT_ATARI;
 extern const ConnTextTheme CONN_TXT_PDP;
 extern const ConnTextTheme CONN_TXT_C64;
 extern const ConnTextTheme CONN_TXT_CLOUDBSD;
+extern const ConnTextTheme CONN_TXT_HACKMIAMI;
 
 // Theme ids index conn_themes[] and are stored in NVRAM: never renumber.
 enum
@@ -167,6 +173,7 @@ enum
     CONN_THEME_PDP,
     CONN_THEME_C64,
     CONN_THEME_CLOUDBSD,
+    CONN_THEME_HACKMIAMI,
     CONN_THEME_COUNT
 };
 extern const ConnTextTheme *const conn_themes[CONN_THEME_COUNT];

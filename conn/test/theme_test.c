@@ -304,6 +304,70 @@ static void test_efi_table(void)
           "no theme colour asks for a console background above 7");
 }
 
+// HackMiami: the official wordmark image and the year mark printed
+// literally as "%27" (brand rule 1): percent sign, then 27.
+static void test_hackmiami(void)
+{
+    const ConnTextTheme *th = conn_themes[CONN_THEME_HACKMIAMI];
+    ConnEntryList l;
+    ConnModel model;
+    ConnGrid g;
+
+    CHECK(strcmp(th->name, "HackMiami") == 0, "index 4 is HackMiami");
+    CHECK(rgb_is(th->bg, 0x00, 0x00, 0x00) && rgb_is(th->frame, 0x80, 0x80, 0x80) &&
+              rgb_is(th->text, 0xD8, 0xD8, 0xD8) && rgb_is(th->dim, 0x8E, 0x8E, 0x8E) &&
+              rgb_is(th->hi, 0xFF, 0x7A, 0x00) && rgb_is(th->sel_bg, 0x33, 0x19, 0x00),
+          "HackMiami palette is black, steel grey and orange");
+    CHECK(th->crt == TRUE && th->accents == FALSE, "HackMiami keeps the CRT pass, no OS accents");
+    CHECK(th->splash == NULL, "HackMiami draws no hand-made mark, only the official wordmark");
+
+    const ConnImage *img = th->wordmark_art;
+    CHECK(img != NULL && img->w == 145 && img->h == 24, "the wordmark image is 145x24");
+    if (img == NULL) return;
+    UINTN px = 0, records = 0;
+    for (UINTN i = 0; i + CONN_IMAGE_RECORD <= img->rle_len; i += CONN_IMAGE_RECORD) {
+        CHECK(img->rle[i] > 0, "every run is at least one pixel");
+        px += img->rle[i];
+        records++;
+    }
+    CHECK(px == img->w * img->h, "the runs cover the image exactly");
+    CHECK(img->rle_len == records * CONN_IMAGE_RECORD, "no partial record at the end");
+
+    mklist(&l, 3);
+    conn_model_init(&model, &l);
+    conn_build_text_grid(&g, &l, &model, th);
+    UINTN title = 3 + th->wordmark_art_cols + 1;
+    CHECK(th->wordmark[0].text == NULL, "the image is the wordmark: no text stands in for it");
+    CHECK(g.cell[1][3].ch == 0x20 && g.cell[1][3 + th->wordmark_art_cols - 1].ch == 0x20,
+          "the cells under the image are left blank for it");
+    CHECK(g.cell[1][title].ch == 'B', "BOOT MANAGER follows the image");
+    CHECK(th->tagline != NULL && strcmp(th->tagline, "%27") == 0, "the tagline is %27 literally");
+    CHECK(g.cell[1][title + 21].ch == '%' && g.cell[1][title + 22].ch == '2' &&
+              g.cell[1][title + 23].ch == '7',
+          "the year mark is printed as %27 in the header");
+
+    UINTN w = conn_text_width(), h = conn_text_height();
+    ConnSurface s = {calloc(w * h, sizeof(EFI_GRAPHICS_OUTPUT_BLT_PIXEL)), w, h};
+    if (s.px == NULL) {
+        CHECK(0, "surface allocation");
+        return;
+    }
+    // The CRT pass would dim the corner this image sits in; the image itself is
+    // what is under test, so draw it with the pass off.
+    ConnTextTheme flat = *th;
+    flat.crt = FALSE;
+    conn_render_to_surface(&s, &l, &model, &flat);
+    INTN x0 = conn_col_x(3), y0 = conn_row_y(1);
+    INTN wide = (INTN)img->w;
+    // The ring and the "Miami" letters are orange; the "Hack" letters are white.
+    // Anything not black on the black ground is image.
+    UINTN lit = (UINTN)wide * 27 - count_rgb_in_rect(&s, x0, y0, wide, 27, 0x00, 0x00, 0x00);
+    UINTN white = count_rgb_in_rect(&s, x0, y0, wide, 27, 0xFF, 0xFF, 0xFF);
+    CHECK(lit > 200, "the wordmark image draws its ring and letters");
+    CHECK(white > 20, "the wordmark image draws its white letters");
+    free(s.px);
+}
+
 int main(void)
 {
     test_registration();
@@ -316,9 +380,10 @@ int main(void)
     test_art_gate();
     test_art_pixels();
     test_efi_table();
+    test_hackmiami();
 
     if (fails == 0)
-        printf("PASS  theme_test (roles, wordmark, art, text-mode table)\n");
+        printf("PASS  theme_test (roles, wordmark, art, text-mode table, HackMiami)\n");
     else
         printf("FAIL  theme_test: %d assertion(s)\n", fails);
     return fails == 0 ? 0 : 1;

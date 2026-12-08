@@ -16,11 +16,15 @@ static const char *strchr_key(const char *keys, char k) {
 
 // Alpha-blends an RGBA image with its top-left corner at (x,y).
 static VOID draw_image(ConnSurface *s, INTN x, INTN y, const ConnImage *img) {
-    for (UINTN iy = 0; iy < img->h; iy++) {
-        for (UINTN ix = 0; ix < img->w; ix++) {
-            const UINT8 *p = img->rgba + (iy * img->w + ix) * 4;
-            if (p[3] == 0) continue;
-            conn_fill_rect(s, x + (INTN)ix, y + (INTN)iy, 1, 1, CONN_RGBA(p[0], p[1], p[2], p[3]));
+    UINTN px = 0, total = img->w * img->h;
+    for (UINTN i = 0; i + CONN_IMAGE_RECORD <= img->rle_len && px < total;
+         i += CONN_IMAGE_RECORD) {
+        const UINT8 *rec = img->rle + i;
+        UINTN run = rec[0];
+        for (; run > 0 && px < total; run--, px++) {
+            if (rec[4] == 0) continue;
+            conn_fill_rect(s, x + (INTN)(px % img->w), y + (INTN)(px / img->w), 1, 1,
+                           CONN_RGBA(rec[1], rec[2], rec[3], rec[4]));
         }
     }
 }

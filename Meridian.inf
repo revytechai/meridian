@@ -115,6 +115,8 @@
     conn/core/text_gop.c
     conn/core/themes.c
     conn/core/theme_cloudbsd.c
+    conn/core/theme_hackmiami.c
+    conn/core/hackmiami_wordmark.c
     conn/efi/text_conout.c
     conn/efi/pointer.c
     conn/core/ui.c

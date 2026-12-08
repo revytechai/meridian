@@ -27,7 +27,7 @@ BUILD    := build
 THEME    ?=
 THEME_FLAGS := $(if $(THEME),-DCONN_DEFAULT_THEME=$(THEME))
 
-THEMES   := core/themes.c core/theme_cloudbsd.c
+THEMES   := core/themes.c core/theme_cloudbsd.c core/theme_hackmiami.c core/hackmiami_wordmark.c
 STATE_MACHINE := ../libstatemachines/src/state_machine.c
 CORE     := core/paint.c core/grid.c core/widget_clock.c core/widget_editline.c core/widget_list.c core/widget_panel.c core/text_gop.c $(THEMES) core/ui.c core/app.c $(STATE_MACHINE) core/conn_run.c
 HOST_PNG := host/shim.c host/main_png.c host/png.c host/scan_mock.c
@@ -61,7 +61,7 @@ render: $(PNGBIN)
 MEDIA := ../.github/media
 render-themes: $(PNGBIN)
 	@mkdir -p $(MEDIA)
-	@set -e; i=0; for n in atari pdp c64 cloudbsd; do \
+	@set -e; i=0; for n in atari pdp c64 cloudbsd hackmiami; do \
 	  $(PNGBIN) $(BUILD)/theme-$$n.png $$i >/dev/null; \
 	  $(MAGICK) $(BUILD)/theme-$$n.png -strip -colors 64 PNG8:$(MEDIA)/conn-$$n.png; \
 	  echo "  $(MEDIA)/conn-$$n.png"; i=$$((i+1)); \
