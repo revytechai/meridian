@@ -1,0 +1,7 @@
+Brand assets of CloudBSD and HackMiami.
+
+The artwork in files marked LicenseRef-Brand-Assets is the property of its
+owners and is used in this repository with their permission. It is not
+licensed under the GPL. It may not be reused, modified or redistributed
+outside this project without the permission of its owner. The names and
+logos of CloudBSD and HackMiami are marks of their owners.
