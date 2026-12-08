@@ -43,7 +43,7 @@ GOLD     := test/golden
 MAGICK   := $(shell command -v magick 2>/dev/null)
 COMPARE  := $(if $(MAGICK),$(MAGICK) compare,compare)
 
-.PHONY: all clean render font splash test golden smoke uitest editlinetest listtest paneltest themetest scantest
+.PHONY: all clean render font splash test golden smoke uitest editlinetest listtest paneltest themetest scantest bakertest
 
 all: $(PNGBIN)
 
@@ -97,7 +97,11 @@ scantest: | $(BUILD)
 	@$(CC) $(CFLAGS) -o $(BUILD)/conn-scantest core/paint.c core/grid.c core/widget_clock.c $(THEMES) core/ui.c core/app.c $(STATE_MACHINE) host/scan_mock.c test/scan_test.c
 	@$(BUILD)/conn-scantest
 
-test: $(GOLDBIN) uitest editlinetest listtest paneltest themetest scantest
+bakertest:
+	@out=$$(python3 -I test/bake_image_test.py 2>&1) && echo "PASS  bake_image_test (usage, bad input, header)" \
+	  || { echo "$$out"; echo "FAIL  bake_image_test"; exit 1; }
+
+test: $(GOLDBIN) uitest editlinetest listtest paneltest themetest scantest bakertest
 	@$(GOLDBIN) $(BUILD)/_test-crt.png >/dev/null
 	@if $(COMPARE) -metric AE $(BUILD)/_test-crt.png $(GOLD)/text-crt.png null: 2>/dev/null; then \
 	   echo "PASS  text-crt  (pixel-identical to golden)"; \
