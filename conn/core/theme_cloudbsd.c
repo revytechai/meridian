@@ -10,9 +10,11 @@
 // #334155 / #1e293b / #9ca3af). Roles:
 //   bg #0f172a   frame #00529B   text #FFFFFF   dim #9ca3af
 //   hi #22d3ee   sel_bg #1e293b  index #22d3ee  alert #D32F2F
-// The cloud mark is an original pixel drawing (design: agy, 2026-12-08) in
-// those same colours: brand-blue cloud, cyan rim, white prompt chevron, slate
-// shadow. It is not the CloudBSD logo file.
+// The mark is the CloudBSD orb head, the CloudBSD mascot: a round white cloud
+// orb with two horn points. Source: cloudbsd-head.png from the CloudBSD brand
+// assets (cloudbsd-desktop, customizations/branding/boot), cropped to the
+// head (its soft shadow halo cleared) and baked by tools/bake_image.py into
+// mark_cloudbsd.c; the exact command is in that file's header.
 
 #include "conn_core.h"
 

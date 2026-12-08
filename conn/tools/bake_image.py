@@ -6,9 +6,11 @@
 # records of CONN_IMAGE_RECORD bytes (run, r, g, b, a), see core/conn_core.h,
 # held in one string literal. Offline only: the firmware never reads a PNG.
 #
-#   bake_image.py png  SRC.png  HEIGHT SYMBOL OUT.c NOTE [CROP]
+#   bake_image.py png  SRC.png  HEIGHT SYMBOL OUT.c NOTE [CROP [ALPHA]]
 #       scale a PNG to HEIGHT pixels high with ImageMagick; CROP is an
-#       ImageMagick geometry (WxH+X+Y) applied first
+#       ImageMagick geometry (WxH+X+Y) applied first; ALPHA is an
+#       ImageMagick -level range (LOW%,HIGH%) applied to the alpha channel,
+#       which clears a faint halo (a soft drop shadow) around the subject
 #   bake_image.py grid SRC.grid SCALE  SYMBOL OUT.c NOTE
 #       a character-grid mark (conn/art/marks/*.grid: "key=#rrggbb" lines,
 #       "---", then rows of keys), every pixel repeated SCALE x SCALE times
@@ -18,6 +20,10 @@
 import subprocess
 import sys
 
+USAGE = """usage:
+  bake_image.py png  SRC.png  HEIGHT SYMBOL OUT.c NOTE [CROP]
+  bake_image.py grid SRC.grid SCALE  SYMBOL OUT.c NOTE\n"""
+
 BYTES_PER_PIXEL = 4
 BYTES_PER_LINE = 20
 MAX_RUN = 255
@@ -26,8 +32,8 @@ ALPHA_OPAQUE = 255
 RGBA_TRANSPARENT = (0, 0, 0, 0)
 
 
-def raster_png(src, height, crop):
-    cmd = ["magick", src] + (["-crop", crop, "+repage"] if crop else []) + ["-resize", "x%d" % height]
+def raster_png(src, height, crop, alpha):
+    cmd = ["magick", src] + (["-crop", crop, "+repage"] if crop else []) + (["-channel", "A", "-level", alpha, "+channel"] if alpha else []) + ["-resize", "x%d" % height]
     geometry = subprocess.run(cmd + ["-format", "%w %h", "info:"],
                               check=True, capture_output=True, text=True).stdout.split()
     raw = subprocess.run(cmd + ["-depth", "8", "rgba:-"], check=True, capture_output=True).stdout
@@ -81,12 +87,13 @@ def records(raw):
 
 
 def main(argv):
-    if len(argv) not in (7, 8) or argv[1] not in ("png", "grid"):
-        sys.stderr.write(__doc__)
+    if len(argv) not in (7, 8, 9) or argv[1] not in ("png", "grid"):
+        sys.stderr.write(USAGE)
         return 2
     mode, src, number, symbol, out, note = argv[1:7]
     if mode == "png":
-        w, h, raw = raster_png(src, int(number), argv[7] if len(argv) == 8 else None)
+        w, h, raw = raster_png(src, int(number), argv[7] if len(argv) > 7 else None,
+                            argv[8] if len(argv) > 8 else None)
     else:
         w, h, raw = raster_grid(src, int(number))
     if len(raw) != w * h * BYTES_PER_PIXEL:

@@ -25,10 +25,10 @@ its text on a television had no scanlines to simulate.
 ![The Conn boot menu, CloudBSD theme](.github/media/conn-cloudbsd.png)
 
 CloudBSD is the look of the CloudBSD release: navy ground, brand blue frame,
-the two-tone "CloudBSD" wordmark top left and a small cloud mark in the menu
-pane. It is flat, with no scanlines. Its colours come from the CloudBSD brand
-palette; `conn/core/theme_cloudbsd.c` names the source of each one. The cloud
-mark only draws while the menu is short enough to leave its corner free.
+the two-tone "CloudBSD" wordmark top left and the CloudBSD orb head in the
+menu pane. It is flat, with no scanlines. Its colours come from the CloudBSD brand
+palette; `conn/core/theme_cloudbsd.c` names the source of each one. The orb
+head only draws while the menu is short enough to leave its corner free.
 
 It is the fourth theme in the `T` cycle. A release build makes
 it the default for a fresh install, without changing the default for anyone

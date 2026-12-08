@@ -151,8 +151,9 @@ static void check_image(const ConnImage *img, UINTN w, UINTN h, const char *who)
     CHECK(px == img->w * img->h, "the runs cover the image exactly");
 }
 
-// The splash mark is 32x32 art drawn at 3x, so 96x96 pixels.
+// A splash mark is 96 pixels high: 32x32 art drawn at 3x, or the orb head baked to fit.
 #define MARK_SIDE 96
+#define ORB_WIDTH 103
 
 static void test_cloudbsd_art(void)
 {
@@ -161,7 +162,7 @@ static void test_cloudbsd_art(void)
         CHECK(0, "CloudBSD carries a splash mark");
         return;
     }
-    check_image(th->splash, MARK_SIDE, MARK_SIDE, "the CloudBSD mark is 96x96");
+    check_image(th->splash, ORB_WIDTH, MARK_SIDE, "the CloudBSD orb head is 103x96");
 }
 
 static void test_header(void)
@@ -264,19 +265,19 @@ static void test_art_pixels(void)
 
     INTN x0 = conn_col_x(CONN_SPLASH_COL), y0 = conn_row_y(CONN_SPLASH_ROW);
     INTN side = (INTN)th->splash->w;
-    UINTN area = (UINTN)side * (UINTN)side;
+    UINTN area = th->splash->w * th->splash->h;
     UINT32 bg_r = CONN_R(th->bg), bg_g = CONN_G(th->bg), bg_b = CONN_B(th->bg);
 
     mklist(&l, 3);
     conn_model_init(&model, &l);
     conn_render_to_surface(&s, &l, &model, th);
-    CHECK(area - count_rgb_in_rect(&s, x0, y0, side, side, bg_r, bg_g, bg_b) > 0,
+    CHECK(area - count_rgb_in_rect(&s, x0, y0, side, (INTN)th->splash->h, bg_r, bg_g, bg_b) > 0,
           "a short menu shows the splash mark");
 
     mklist(&l, 18);
     conn_model_init(&model, &l);
     conn_render_to_surface(&s, &l, &model, th);
-    CHECK(count_rgb_in_rect(&s, x0, y0, side, side, bg_r, bg_g, bg_b) == area,
+    CHECK(count_rgb_in_rect(&s, x0, y0, side, (INTN)th->splash->h, bg_r, bg_g, bg_b) == area,
           "a full menu hides the splash mark instead of drawing over entries");
 
     free(s.px);
