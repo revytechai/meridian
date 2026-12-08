@@ -20,15 +20,10 @@ extern const ConnImage hackmiami_wordmark;
 #define HACKMIAMI_WORDMARK_COLS 12
 
 const ConnTextTheme CONN_TXT_HACKMIAMI = {
-    CONN_THEME_COLOURS(CONN_HEX(0x000000),
-                       CONN_HEX(0x808080),
-                       CONN_HEX(0xD8D8D8),
-                       CONN_HEX(0x8E8E8E),
-                       CONN_HEX(0xFF7A00),
-                       CONN_HEX(0x331900),
-                       CONN_HEX(0x8E8E8E),
-                       CONN_HEX(0xFF7A00)),
+    CONN_THEME_HEX(0x000000, 0x808080, 0xD8D8D8, 0x8E8E8E, 0xFF7A00, 0x331900, 0x8E8E8E, 0xFF7A00),
+    CONN_THEME_CONSOLE(BLACK, STEEL, GRAY, STEEL, BROWN, DEEPBROWN, STEEL, BROWN),
     .name = "HackMiami",
+    .preview = CONN_PREVIEW_CLOUDBSD,
     .accents = FALSE,
     .crt = TRUE,
     .wordmark_art = &hackmiami_wordmark,

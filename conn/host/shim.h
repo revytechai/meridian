@@ -8,10 +8,11 @@
 
 typedef struct ConnHost ConnHost;
 
-// Which mock scan conn_scan() returns: upstream's sample menu, or the entries a
-// CloudBSD release really lists.
-enum { CONN_MOCK_UPSTREAM = 0, CONN_MOCK_CLOUDBSD };
+// Which mock scan conn_scan() returns: a ConnPreview, normally the one the
+// theme being drawn names (conn_mock_use_theme).
 extern int conn_mock_profile;
+void conn_mock_use_theme(const ConnTextTheme *theme);
+UINTN conn_mock_entry_count(int profile);
 
 ConnFw *conn_host_init(UINTN w, UINTN h);
 void    conn_host_free(ConnFw *fw);

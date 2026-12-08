@@ -16,9 +16,8 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    // Upstream's themes keep upstream's sample menu; ours show what a CloudBSD
-    // release lists.
-    conn_mock_profile = ti >= CONN_THEME_CLOUDBSD ? CONN_MOCK_CLOUDBSD : CONN_MOCK_UPSTREAM;
+    // Each theme names the sample menu it is shown against.
+    conn_mock_use_theme(conn_themes[ti]);
 
     UINTN w = conn_text_width(), h = conn_text_height();
     ConnFw *fw = conn_host_init(w, h);

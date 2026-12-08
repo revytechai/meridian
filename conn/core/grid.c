@@ -132,8 +132,8 @@ static VOID set_cell(ConnGrid *g, INTN col, INTN row, UINT32 ch,
     ConnCell *c = &g->cell[row][col];
     c->ch = ch; c->fg = fg; c->bg = bg; c->bold = bold;
 
-    c->efi_bg = (CONN_A(bg) == 0) ? 0 : conn_efi_bg(bg);
-    c->efi_fg = (c->efi_bg == 0) ? conn_efi_fg(fg) : conn_efi_inverse_fg(c->efi_bg);
+    c->efi_bg = (CONN_A(bg) == 0) ? 0 : conn_efi_bg(g->theme, bg);
+    c->efi_fg = (c->efi_bg == 0) ? conn_efi_fg(g->theme, fg) : conn_efi_inverse_fg(c->efi_bg);
 }
 
 static VOID puts_at(ConnGrid *g, INTN col, INTN row, const char *s,
@@ -220,6 +220,7 @@ static VOID put_entry(ConnGrid *g, INTN row, INTN num, const ConnEntry *e,
 
 VOID conn_grid_clear(ConnGrid *g, const ConnTextTheme *th) {
     g->draw_art = FALSE;
+    g->theme = th;
     for (INTN r = 0; r < CONN_ROWS; r++)
         for (INTN c = 0; c < CONN_COLS; c++)
             set_cell(g, c, r, 0x20, th->text, TRANSPARENT, FALSE);
@@ -299,7 +300,7 @@ INTN conn_menu_hit_index(const ConnEntryList *list, UINTN selected, INTN gcol, I
     if (shown > VISIBLE_ROWS)
         shown = VISIBLE_ROWS;
 
-    INTN i = grow - 4;
+    INTN i = grow - CONN_MENU_FIRST_ROW;
     if (i < 0 || i >= shown)
         return -1;
     return start + i;
@@ -397,20 +398,18 @@ static VOID conn_build_saver_grid(ConnGrid *g, const ConnEntryList *list, const 
     puts_center(g, CONN_ROWS - 2, "first local key wakes only", fr, TRANSPARENT, FALSE);
 }
 
-// Header geometry: the brand starts at col 3, the title follows one blank
-// cell after it, and the tagline sits HEADER_LABEL_GAP cells after the title
-// start (21 cells of "BOOT MANAGER . CONN" plus a gap; col 12 -> col 33 in the
-// unbranded header).
-#define HEADER_LABEL_GAP 21
+// Header geometry: the brand starts at CONN_HEADER_BRAND_COL, the title follows
+// one blank cell after it, and the tagline sits CONN_HEADER_LABEL_GAP cells
+// after the title start. A theme with no wordmark keeps the MERIDIAN name.
+static const char UNBRANDED_NAME[] = "MERIDIAN";
 
 // Prints the brand at the top-left and returns the column the title starts at.
-// A theme with no wordmark keeps the MERIDIAN name.
 static INTN put_header_brand(ConnGrid *g, const ConnTextTheme *th)
 {
     INTN col = CONN_HEADER_BRAND_COL;
     if (th->wordmark_art == NULL && th->wordmark[0].text == NULL) {
-        puts_at(g, col, 1, "MERIDIAN", th->frame, TRANSPARENT, TRUE);
-        return 12;
+        puts_at(g, col, 1, UNBRANDED_NAME, th->frame, TRANSPARENT, TRUE);
+        return col + ucs_len(UNBRANDED_NAME) + 1;
     }
     // The image itself is drawn by conn_text_to_gop(); reserve its cells.
     if (th->wordmark_art != NULL)
@@ -475,7 +474,7 @@ VOID conn_build_text_grid(ConnGrid *g, const ConnEntryList *list,
                                 ? th->tagline
                                 : th->name;
         if (label != NULL)
-            puts_at(g, title_col + HEADER_LABEL_GAP, 1, label, th->dim, TRANSPARENT, FALSE);
+            puts_at(g, title_col + CONN_HEADER_LABEL_GAP, 1, label, th->dim, TRANSPARENT, FALSE);
     }
 
     if (list->res[0] != '\0') {
@@ -495,13 +494,13 @@ VOID conn_build_text_grid(ConnGrid *g, const ConnEntryList *list,
     if (shown > VISIBLE_ROWS) shown = VISIBLE_ROWS;
     for (INTN i = 0; i < shown; i++) {
         INTN idx = start + i;
-        put_entry(g, 4 + i, idx + 1, &list->entry[idx], th, (UINTN)idx == st->selected);
+        put_entry(g, CONN_MENU_FIRST_ROW + i, idx + 1, &list->entry[idx], th, (UINTN)idx == st->selected);
     }
 
     if (start > 0)
-        set_cell(g, RAIL_COL - 1, 4, 0x2191, th->dim, TRANSPARENT, FALSE);
+        set_cell(g, RAIL_COL - 1, CONN_MENU_FIRST_ROW, 0x2191, th->dim, TRANSPARENT, FALSE);
     if (start + VISIBLE_ROWS < count)
-        set_cell(g, RAIL_COL - 1, 4 + VISIBLE_ROWS - 1, 0x2193, th->dim, TRANSPARENT, FALSE);
+        set_cell(g, RAIL_COL - 1, CONN_MENU_FIRST_ROW + VISIBLE_ROWS - 1, 0x2193, th->dim, TRANSPARENT, FALSE);
     if (count == 0)
         puts_at(g, 27, 11, "NO BOOTABLE VOLUMES FOUND", th->dim, TRANSPARENT, FALSE);
 

@@ -19,6 +19,15 @@ static int fails = 0;
         }                                                                                  \
     } while (0)
 
+// The header is the second grid row. Cols are CONN_HEADER_BRAND_COL, the
+// wordmark, one blank cell, the title, CONN_HEADER_LABEL_GAP cells, the tagline.
+#define HEADER_ROW 1
+// Where a menu row keeps its parts: any cell of the row, the number, the label.
+#define ENTRY_ANY_COL 10
+#define ENTRY_INDEX_COL 2
+#define ENTRY_LABEL_COL 5
+#define MERIDIAN_NAME "MERIDIAN"
+
 static BOOLEAN rgb_is(ConnColor c, UINT32 r, UINT32 g, UINT32 b)
 {
     return CONN_R(c) == r && CONN_G(c) == g && CONN_B(c) == b;
@@ -65,8 +74,8 @@ static void test_registration(void)
 
 static void test_upstream_roles(void)
 {
-    const ConnTextTheme *up[3] = {&CONN_TXT_ATARI, &CONN_TXT_PDP, &CONN_TXT_C64};
-    for (int i = 0; i < 3; i++) {
+    const ConnTextTheme *up[] = {&CONN_TXT_ATARI, &CONN_TXT_PDP, &CONN_TXT_C64};
+    for (UINTN i = 0; i < ARRAY_SIZE(up); i++) {
         const ConnTextTheme *th = up[i];
         CHECK((th->sel_bg & 0x00FFFFFFu) == (th->frame & 0x00FFFFFFu),
               "upstream sel_bg repeats the frame colour it used to fill with");
@@ -125,12 +134,12 @@ static void test_cloudbsd_wordmark(void)
 
 // The eight colour roles, as 0xRRGGBB in struct order: bg frame text dim hi
 // sel_bg index alert.
-static void check_roles(const ConnTextTheme *th, const UINT32 want[8], const char *who)
+static void check_roles(const ConnTextTheme *th, const UINT32 want[CONN_ROLE_COUNT], const char *who)
 {
-    const ConnColor got[8] = {th->bg,     th->frame,  th->text,  th->dim,
+    const ConnColor got[CONN_ROLE_COUNT] = {th->bg,     th->frame,  th->text,  th->dim,
                               th->hi,     th->sel_bg, th->index, th->alert};
     BOOLEAN ok = TRUE;
-    for (UINTN i = 0; i < 8; i++)
+    for (UINTN i = 0; i < CONN_ROLE_COUNT; i++)
         if ((got[i] & 0x00FFFFFFu) != want[i]) ok = FALSE;
     CHECK(ok, who);
 }
@@ -176,19 +185,25 @@ static void test_header(void)
     conn_model_init(&model, &l);
     conn_build_text_grid(&g, &l, &model, th);
 
-    CHECK(g.cell[1][3].ch == 'C' && g.cell[1][3].bold &&
-              (g.cell[1][3].fg & 0x00FFFFFFu) == (th->text & 0x00FFFFFFu),
-          "CloudBSD wordmark starts at col 3 in the text colour");
-    CHECK(g.cell[1][8].ch == 'B' && (g.cell[1][8].fg & 0x00FFFFFFu) == (th->hi & 0x00FFFFFFu),
+    const INTN brand = CONN_HEADER_BRAND_COL;
+    const INTN bsd = brand + (INTN)strlen("Cloud");
+    const INTN title = bsd + (INTN)strlen("BSD") + 1;
+    const ConnCell *row = g.cell[HEADER_ROW];
+    CHECK(row[brand].ch == 'C' && row[brand].bold &&
+              (row[brand].fg & 0x00FFFFFFu) == (th->text & 0x00FFFFFFu),
+          "CloudBSD wordmark starts at the brand col in the text colour");
+    CHECK(row[bsd].ch == 'B' && (row[bsd].fg & 0x00FFFFFFu) == (th->hi & 0x00FFFFFFu),
           "\"BSD\" follows in the hi colour");
-    CHECK(g.cell[1][12].ch == 'B' && !g.cell[1][12].bold,
-          "BOOT MANAGER follows the wordmark");
-    CHECK(g.cell[1][33].ch == 0x20, "a themed header drops the theme-name label");
+    CHECK(row[title].ch == 'B' && !row[title].bold, "BOOT MANAGER follows the wordmark");
+    CHECK(row[title + CONN_HEADER_LABEL_GAP].ch == 0x20,
+          "a themed header drops the theme-name label");
 
     conn_build_text_grid(&g, &l, &model, &CONN_TXT_ATARI);
-    CHECK(g.cell[1][3].ch == 'M', "an unbranded header still says MERIDIAN");
-    CHECK(g.cell[1][12].ch == 'B', "and BOOT MANAGER still starts at col 12");
-    CHECK(g.cell[1][33].ch == 'A', "and the theme name still sits at col 33");
+    const INTN plain_title = brand + (INTN)strlen(MERIDIAN_NAME) + 1;
+    CHECK(row[brand].ch == 'M', "an unbranded header still says MERIDIAN");
+    CHECK(row[plain_title].ch == 'B', "and BOOT MANAGER still follows it");
+    CHECK(row[plain_title + CONN_HEADER_LABEL_GAP].ch == 'A',
+          "and the theme name still sits a label gap after it");
 }
 
 static void test_entry_roles(void)
@@ -202,13 +217,15 @@ static void test_entry_roles(void)
     conn_model_init(&model, &l);
     conn_build_text_grid(&g, &l, &model, th);
 
-    CHECK((g.cell[4][10].bg & 0x00FFFFFFu) == (th->sel_bg & 0x00FFFFFFu),
+    const ConnCell *selected = g.cell[CONN_MENU_FIRST_ROW];
+    const ConnCell *next = g.cell[CONN_MENU_FIRST_ROW + 1];
+    CHECK((selected[ENTRY_ANY_COL].bg & 0x00FFFFFFu) == (th->sel_bg & 0x00FFFFFFu),
           "the selected row is filled with sel_bg");
-    CHECK((g.cell[4][10].fg & 0x00FFFFFFu) == (conn_contrast(th->sel_bg) & 0x00FFFFFFu),
+    CHECK((selected[ENTRY_ANY_COL].fg & 0x00FFFFFFu) == (conn_contrast(th->sel_bg) & 0x00FFFFFFu),
           "selected-row text takes the contrasting ink");
-    CHECK((g.cell[5][2].fg & 0x00FFFFFFu) == (th->index & 0x00FFFFFFu),
+    CHECK((next[ENTRY_INDEX_COL].fg & 0x00FFFFFFu) == (th->index & 0x00FFFFFFu),
           "unselected menu numbers use the index colour");
-    CHECK((g.cell[5][5].fg & 0x00FFFFFFu) == (th->text & 0x00FFFFFFu),
+    CHECK((next[ENTRY_LABEL_COL].fg & 0x00FFFFFFu) == (th->text & 0x00FFFFFFu),
           "unselected labels use the text colour");
 
     model.ui.status = CONN_UI_LAUNCH_FAILED;
@@ -290,23 +307,23 @@ static void test_efi_table(void)
         CHECK(0, "CloudBSD theme exists");
         return;
     }
-    CHECK(conn_efi_fg(th->bg) == CONN_EFI_BLACK && conn_efi_bg(th->bg) == CONN_EFI_BLACK,
+    CHECK(conn_efi_fg(th, th->bg) == CONN_EFI_BLACK && conn_efi_bg(th, th->bg) == CONN_EFI_BLACK,
           "#0f172a maps to black");
-    CHECK(conn_efi_fg(th->frame) == CONN_EFI_LBLUE && conn_efi_bg(th->frame) == CONN_EFI_BLUE,
+    CHECK(conn_efi_fg(th, th->frame) == CONN_EFI_LBLUE && conn_efi_bg(th, th->frame) == CONN_EFI_BLUE,
           "#00529B maps to the blue pair");
-    CHECK(conn_efi_fg(th->text) == CONN_EFI_WHITE && conn_efi_bg(th->text) == CONN_EFI_LGRAY,
+    CHECK(conn_efi_fg(th, th->text) == CONN_EFI_WHITE && conn_efi_bg(th, th->text) == CONN_EFI_LGRAY,
           "#FFFFFF maps to white text on light gray");
-    CHECK(conn_efi_fg(th->dim) == CONN_EFI_LGRAY && conn_efi_bg(th->dim) == CONN_EFI_LGRAY,
+    CHECK(conn_efi_fg(th, th->dim) == CONN_EFI_LGRAY && conn_efi_bg(th, th->dim) == CONN_EFI_LGRAY,
           "#9ca3af maps to light gray (a console background is 0..7)");
-    CHECK(conn_efi_fg(th->hi) == CONN_EFI_LCYAN && conn_efi_bg(th->hi) == CONN_EFI_CYAN,
+    CHECK(conn_efi_fg(th, th->hi) == CONN_EFI_LCYAN && conn_efi_bg(th, th->hi) == CONN_EFI_CYAN,
           "#22d3ee maps to the cyan pair");
-    CHECK(conn_efi_fg(th->sel_bg) == CONN_EFI_LGRAY && conn_efi_bg(th->sel_bg) == CONN_EFI_LGRAY,
+    CHECK(conn_efi_fg(th, th->sel_bg) == CONN_EFI_LGRAY && conn_efi_bg(th, th->sel_bg) == CONN_EFI_LGRAY,
           "#1e293b maps to light gray (a console background is 0..7)");
-    CHECK(conn_efi_fg(th->alert) == CONN_EFI_LRED && conn_efi_bg(th->alert) == CONN_EFI_RED,
+    CHECK(conn_efi_fg(th, th->alert) == CONN_EFI_LRED && conn_efi_bg(th, th->alert) == CONN_EFI_RED,
           "#D32F2F maps to the red pair");
-    CHECK(conn_efi_inverse_fg(conn_efi_bg(th->sel_bg)) == CONN_EFI_BLACK,
+    CHECK(conn_efi_inverse_fg(conn_efi_bg(th, th->sel_bg)) == CONN_EFI_BLACK,
           "the selection bar is black on light gray in text mode");
-    CHECK(conn_efi_bg(th->sel_bg) <= CONN_EFI_LGRAY && conn_efi_bg(th->alert) <= CONN_EFI_LGRAY,
+    CHECK(conn_efi_bg(th, th->sel_bg) <= CONN_EFI_LGRAY && conn_efi_bg(th, th->alert) <= CONN_EFI_LGRAY,
           "no theme colour asks for a console background above 7");
 }
 
@@ -319,13 +336,13 @@ static void test_efi_all_themes(void)
                                   th->sel_bg, th->index, th->alert};
         BOOLEAN ok = TRUE;
         for (UINTN r = 0; r < sizeof role / sizeof role[0]; r++)
-            if (conn_efi_bg(role[r]) > CONN_EFI_LGRAY) ok = FALSE;
+            if (conn_efi_bg(th, role[r]) > CONN_EFI_LGRAY) ok = FALSE;
         CHECK(ok, th->name);
     }
 }
 
 // Name, the eight roles and the CRT flag of a release theme; none uses OS accents.
-static void check_theme(const ConnTextTheme *th, const char *name, const UINT32 want[8],
+static void check_theme(const ConnTextTheme *th, const char *name, const UINT32 want[CONN_ROLE_COUNT],
                         BOOLEAN crt)
 {
     CHECK(strcmp(th->name, name) == 0, name);
@@ -341,7 +358,7 @@ static void test_benderbsd(void)
     ConnModel model;
     ConnGrid g;
 
-    static const UINT32 roles[8] = {0x0B1212, 0xA6C1D6, 0xC8DEEC, 0x7CA4BD,
+    static const UINT32 roles[CONN_ROLE_COUNT] = {0x0B1212, 0xA6C1D6, 0xC8DEEC, 0x7CA4BD,
                                     0xFFFBC7, 0x12472D, 0xFF4500, 0xF5A623};
     check_theme(th, "BenderBSD", roles, TRUE);
     CHECK(th->wordmark_art == NULL && th->wordmark[2].text == NULL, "BenderBSD wordmark is text, two parts");
@@ -357,16 +374,19 @@ static void test_benderbsd(void)
     mklist(&l, 3);
     conn_model_init(&model, &l);
     conn_build_text_grid(&g, &l, &model, th);
-    CHECK(g.cell[1][3].ch == 'B' && g.cell[1][9].ch == 'B' && g.cell[1][13].ch == 'B',
-          "wordmark at col 3, BOOT MANAGER at col 13");
-    CHECK(g.cell[1][34].ch == 'U', "the tagline UNIT 22 sits after the title");
+    const INTN bsd = CONN_HEADER_BRAND_COL + (INTN)strlen("Bender");
+    const INTN title = bsd + (INTN)strlen("BSD") + 1;
+    const ConnCell *row = g.cell[HEADER_ROW];
+    CHECK(row[CONN_HEADER_BRAND_COL].ch == 'B' && row[bsd].ch == 'B' && row[title].ch == 'B',
+          "the wordmark starts at the brand col and BOOT MANAGER follows it");
+    CHECK(row[title + CONN_HEADER_LABEL_GAP].ch == 'U', "the tagline UNIT 22 sits after the title");
 }
 
 // Wickvale: an original game theme, a lantern-lit pixel-quest realm.
 static void test_wickvale(void)
 {
     const ConnTextTheme *th = conn_themes[CONN_THEME_WICKVALE];
-    static const UINT32 roles[8] = {0x121024, 0x6C8AE0, 0xF4EFE2, 0x9DA5C9,
+    static const UINT32 roles[CONN_ROLE_COUNT] = {0x121024, 0x6C8AE0, 0xF4EFE2, 0x9DA5C9,
                                     0xFFC845, 0x2B2552, 0x6C8AE0, 0xFFC845};
     check_theme(th, "Wickvale", roles, TRUE);
     CHECK(th->wordmark[0].text != NULL && strcmp(th->wordmark[0].text, "WICKVALE") == 0 &&
@@ -378,6 +398,15 @@ static void test_wickvale(void)
         check_image(th->splash, MARK_SIDE, MARK_SIDE, "the Wickvale mark is 96x96");
 }
 
+// The wordmark image is 145x24 pixels. Drawn in a header row, at least this
+// many of its pixels are not the black ground (the ring and the letters), and
+// at least this many are the white of the "Hack" letters.
+#define WORDMARK_WIDTH 145
+#define WORDMARK_HEIGHT 24
+#define MIN_WORDMARK_INK_PIXELS 200
+#define MIN_WORDMARK_WHITE_PIXELS 20
+#define YEAR_MARK "%27"
+
 // HackMiami: the official wordmark image and the year mark printed
 // literally as "%27" (brand rule 1): percent sign, then 27.
 static void test_hackmiami(void)
@@ -387,7 +416,7 @@ static void test_hackmiami(void)
     ConnModel model;
     ConnGrid g;
 
-    static const UINT32 roles[8] = {0x000000, 0x808080, 0xD8D8D8, 0x8E8E8E,
+    static const UINT32 roles[CONN_ROLE_COUNT] = {0x000000, 0x808080, 0xD8D8D8, 0x8E8E8E,
                                     0xFF7A00, 0x331900, 0x8E8E8E, 0xFF7A00};
     check_theme(th, "HackMiami", roles, TRUE);
     CHECK(th->splash == NULL, "HackMiami draws no hand-made mark, only the official wordmark");
@@ -395,20 +424,23 @@ static void test_hackmiami(void)
     const ConnImage *img = th->wordmark_art;
     CHECK(img != NULL, "HackMiami carries the wordmark image");
     if (img == NULL) return;
-    check_image(img, 145, 24, "the wordmark image is 145x24");
+    check_image(img, WORDMARK_WIDTH, WORDMARK_HEIGHT, "the wordmark image is 145x24");
 
     mklist(&l, 3);
     conn_model_init(&model, &l);
     conn_build_text_grid(&g, &l, &model, th);
-    UINTN title = 3 + th->wordmark_art_cols + 1;
+    const ConnCell *row = g.cell[HEADER_ROW];
+    const UINTN last_under = CONN_HEADER_BRAND_COL + th->wordmark_art_cols - 1;
+    const UINTN title = last_under + 2;
     CHECK(th->wordmark[0].text == NULL, "the image is the wordmark: no text stands in for it");
-    CHECK(g.cell[1][3].ch == 0x20 && g.cell[1][3 + th->wordmark_art_cols - 1].ch == 0x20,
+    CHECK(row[CONN_HEADER_BRAND_COL].ch == 0x20 && row[last_under].ch == 0x20,
           "the cells under the image are left blank for it");
-    CHECK(g.cell[1][title].ch == 'B', "BOOT MANAGER follows the image");
-    CHECK(th->tagline != NULL && strcmp(th->tagline, "%27") == 0, "the tagline is %27 literally");
-    CHECK(g.cell[1][title + 21].ch == '%' && g.cell[1][title + 22].ch == '2' &&
-              g.cell[1][title + 23].ch == '7',
-          "the year mark is printed as %27 in the header");
+    CHECK(row[title].ch == 'B', "BOOT MANAGER follows the image");
+    CHECK(th->tagline != NULL && strcmp(th->tagline, YEAR_MARK) == 0, "the tagline is %27 literally");
+    BOOLEAN printed = TRUE;
+    for (UINTN i = 0; i < strlen(YEAR_MARK); i++)
+        if (row[title + CONN_HEADER_LABEL_GAP + i].ch != (UINT32)YEAR_MARK[i]) printed = FALSE;
+    CHECK(printed, "the year mark is printed as %27 in the header");
 
     UINTN w = conn_text_width(), h = conn_text_height();
     ConnSurface s = {calloc(w * h, sizeof(EFI_GRAPHICS_OUTPUT_BLT_PIXEL)), w, h};
@@ -421,14 +453,15 @@ static void test_hackmiami(void)
     ConnTextTheme flat = *th;
     flat.crt = FALSE;
     conn_render_to_surface(&s, &l, &model, &flat);
-    INTN x0 = conn_col_x(3), y0 = conn_row_y(1);
+    INTN x0 = conn_col_x(CONN_HEADER_BRAND_COL), y0 = conn_row_y(HEADER_ROW);
     INTN wide = (INTN)img->w;
+    INTN tall = conn_row_y(HEADER_ROW + 1) - y0;
     // The ring and the "Miami" letters are orange; the "Hack" letters are white.
     // Anything not black on the black ground is image.
-    UINTN lit = (UINTN)wide * 27 - count_rgb_in_rect(&s, x0, y0, wide, 27, 0x00, 0x00, 0x00);
-    UINTN white = count_rgb_in_rect(&s, x0, y0, wide, 27, 0xFF, 0xFF, 0xFF);
-    CHECK(lit > 200, "the wordmark image draws its ring and letters");
-    CHECK(white > 20, "the wordmark image draws its white letters");
+    UINTN lit = (UINTN)(wide * tall) - count_rgb_in_rect(&s, x0, y0, wide, tall, 0x00, 0x00, 0x00);
+    UINTN white = count_rgb_in_rect(&s, x0, y0, wide, tall, 0xFF, 0xFF, 0xFF);
+    CHECK(lit > MIN_WORDMARK_INK_PIXELS, "the wordmark image draws its ring and letters");
+    CHECK(white > MIN_WORDMARK_WHITE_PIXELS, "the wordmark image draws its white letters");
     free(s.px);
 }
 

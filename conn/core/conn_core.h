@@ -73,29 +73,7 @@ VOID conn_scanlines(ConnSurface *s, UINT32 opacity_255);
 VOID conn_vignette(ConnSurface *s, UINT32 max_opacity_255);
 ConnColor conn_contrast(ConnColor fill);
 
-// The 16 EFI text-mode colours, in console attribute order.
-enum
-{
-    CONN_EFI_BLACK = 0,
-    CONN_EFI_BLUE,
-    CONN_EFI_GREEN,
-    CONN_EFI_CYAN,
-    CONN_EFI_RED,
-    CONN_EFI_MAGENTA,
-    CONN_EFI_BROWN,
-    CONN_EFI_LGRAY,
-    CONN_EFI_DGRAY,
-    CONN_EFI_LBLUE,
-    CONN_EFI_LGREEN,
-    CONN_EFI_LCYAN,
-    CONN_EFI_LRED,
-    CONN_EFI_LMAGENTA,
-    CONN_EFI_YELLOW,
-    CONN_EFI_WHITE
-};
-
-UINT8 conn_efi_fg(ConnColor c);
-UINT8 conn_efi_bg(ConnColor c);
+#include "conn_efi.h"
 
 UINT8 conn_efi_inverse_fg(UINT8 bg_index);
 
@@ -120,8 +98,20 @@ typedef struct
 
 #define CONN_WORDMARK_PARTS 3
 #define CONN_HEADER_BRAND_COL 3
+// The title and the tagline sit this many cells apart (21 cells of "BOOT MANAGER . CONN" plus a gap).
+#define CONN_HEADER_LABEL_GAP 21
+// The grid row of the first menu entry; the next entries follow row by row.
+#define CONN_MENU_FIRST_ROW 4
 #define CONN_SPLASH_COL 50
 #define CONN_SPLASH_ROW 18
+
+// The sample menu the host renderer shows a theme against (the firmware never
+// reads it): upstream's, or what a CloudBSD release lists.
+typedef enum
+{
+    CONN_PREVIEW_UPSTREAM = 0,
+    CONN_PREVIEW_CLOUDBSD,
+} ConnPreview;
 
 // Colour roles. sel_bg fills the selected row, index numbers the unselected
 // ones, alert marks a failure. The wordmark (an image, text parts, or both in
@@ -132,6 +122,7 @@ typedef struct
 {
     ConnColor bg, frame, text, dim, hi;
     ConnColor sel_bg, index, alert;
+    ConnEfiPair console[CONN_ROLE_COUNT];
     const char *name;
     BOOLEAN accents;
     BOOLEAN crt;
@@ -140,12 +131,24 @@ typedef struct
     ConnWordPart wordmark[CONN_WORDMARK_PARTS];
     const char *tagline;
     const ConnImage *splash;
+    ConnPreview preview;
 } ConnTextTheme;
 
 // The eight colour roles of a theme, in order: bg frame text dim hi sel_bg index alert.
 #define CONN_THEME_COLOURS(bg_, frame_, text_, dim_, hi_, sel_, index_, alert_) \
     .bg = (bg_), .frame = (frame_), .text = (text_), .dim = (dim_), .hi = (hi_), \
     .sel_bg = (sel_), .index = (index_), .alert = (alert_)
+
+// The same eight roles given as 0xRRGGBB literals.
+#define CONN_THEME_HEX(bg_, frame_, text_, dim_, hi_, sel_, index_, alert_) \
+    CONN_THEME_COLOURS(CONN_HEX(bg_), CONN_HEX(frame_), CONN_HEX(text_), CONN_HEX(dim_), \
+                       CONN_HEX(hi_), CONN_HEX(sel_), CONN_HEX(index_), CONN_HEX(alert_))
+
+// The text colour and fill colour (see ConnEfiPair) of a colour in a theme: its
+// own role pair, else the framework's accent colours, else light gray on black.
+// theme may be NULL: only the framework colours are known then.
+UINT8 conn_efi_fg(const ConnTextTheme *theme, ConnColor c);
+UINT8 conn_efi_bg(const ConnTextTheme *theme, ConnColor c);
 
 extern const ConnTextTheme CONN_TXT_EFI;
 extern const ConnTextTheme CONN_TXT_ATARI;
@@ -372,6 +375,8 @@ typedef struct
     ConnCell cell[CONN_ROWS][CONN_COLS];
     // Set by the menu screen only: widget and screensaver grids never carry art.
     BOOLEAN draw_art;
+    // The theme the grid was cleared with: its colours get their console pairs from it.
+    const ConnTextTheme *theme;
 } ConnGrid;
 
 VOID conn_build_text_grid(ConnGrid *g, const ConnEntryList *list, const ConnModel *model,

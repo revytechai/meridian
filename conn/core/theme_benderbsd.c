@@ -15,15 +15,10 @@
 extern const ConnImage benderbsd_mark;
 
 const ConnTextTheme CONN_TXT_BENDERBSD = {
-    CONN_THEME_COLOURS(CONN_HEX(0x0B1212),
-                       CONN_HEX(0xA6C1D6),
-                       CONN_HEX(0xC8DEEC),
-                       CONN_HEX(0x7CA4BD),
-                       CONN_HEX(0xFFFBC7),
-                       CONN_HEX(0x12472D),
-                       CONN_HEX(0xFF4500),
-                       CONN_HEX(0xF5A623)),
+    CONN_THEME_HEX(0x0B1212, 0xA6C1D6, 0xC8DEEC, 0x7CA4BD, 0xFFFBC7, 0x12472D, 0xFF4500, 0xF5A623),
+    CONN_THEME_CONSOLE(BLACK, CYAN, WHITE, CYAN, BROWN, GREEN, RED, BROWN),
     .name = "BenderBSD",
+    .preview = CONN_PREVIEW_CLOUDBSD,
     .accents = FALSE,
     .crt = TRUE,
     .wordmark = {

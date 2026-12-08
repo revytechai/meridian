@@ -15,15 +15,10 @@
 extern const ConnImage wickvale_mark;
 
 const ConnTextTheme CONN_TXT_WICKVALE = {
-    CONN_THEME_COLOURS(CONN_HEX(0x121024),
-                       CONN_HEX(0x6C8AE0),
-                       CONN_HEX(0xF4EFE2),
-                       CONN_HEX(0x9DA5C9),
-                       CONN_HEX(0xFFC845),
-                       CONN_HEX(0x2B2552),
-                       CONN_HEX(0x6C8AE0),
-                       CONN_HEX(0xFFC845)),
+    CONN_THEME_HEX(0x121024, 0x6C8AE0, 0xF4EFE2, 0x9DA5C9, 0xFFC845, 0x2B2552, 0x6C8AE0, 0xFFC845),
+    CONN_THEME_CONSOLE(BLACK, BLUE, WHITE, GRAY, BROWN, DEEPBLUE, BLUE, BROWN),
     .name = "Wickvale",
+    .preview = CONN_PREVIEW_CLOUDBSD,
     .accents = FALSE,
     .crt = TRUE,
     .wordmark = {

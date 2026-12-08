@@ -63,6 +63,12 @@ and pictures are PNGs, both baked into C by `conn/tools/bake_image.py`. Any of
 the four can be the build default with `CONN_DEFAULT_THEME` (CLOUDBSD,
 HACKMIAMI, BENDERBSD or WICKVALE).
 
+On a firmware text console a theme can only show the 16 EFI colours. Each theme
+file declares, with `CONN_THEME_CONSOLE`, the text and fill colour of each of its
+eight colour roles; a colour that is not a role of the theme falls back to the
+shared accent colours, then to light gray on black. A new theme never edits the
+framework for this.
+
 ## Features
 
 Meridian inherits the rEFInd-style boot manager model and extends it with local

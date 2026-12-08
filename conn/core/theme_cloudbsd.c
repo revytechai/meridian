@@ -21,15 +21,10 @@
 extern const ConnImage cloudbsd_mark;
 
 const ConnTextTheme CONN_TXT_CLOUDBSD = {
-    CONN_THEME_COLOURS(CONN_HEX(0x0F172A),
-                       CONN_HEX(0x00529B),
-                       CONN_HEX(0xFFFFFF),
-                       CONN_HEX(0x9CA3AF),
-                       CONN_HEX(0x22D3EE),
-                       CONN_HEX(0x1E293B),
-                       CONN_HEX(0x22D3EE),
-                       CONN_HEX(0xD32F2F)),
+    CONN_THEME_HEX(0x0F172A, 0x00529B, 0xFFFFFF, 0x9CA3AF, 0x22D3EE, 0x1E293B, 0x22D3EE, 0xD32F2F),
+    CONN_THEME_CONSOLE(BLACK, BLUE, WHITE, GRAY, CYAN, GRAY, CYAN, RED),
     .name = "CloudBSD",
+    .preview = CONN_PREVIEW_CLOUDBSD,
     .accents = FALSE,
     .crt = FALSE,
     .wordmark = {

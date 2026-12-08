@@ -39,7 +39,15 @@ static const MockEntry MOCK_CLOUDBSD[] = {
 };
 #define NMOCK_CLOUDBSD ((UINTN)(sizeof(MOCK_CLOUDBSD) / sizeof(MOCK_CLOUDBSD[0])))
 
-int conn_mock_profile = CONN_MOCK_UPSTREAM;
+int conn_mock_profile = CONN_PREVIEW_UPSTREAM;
+
+void conn_mock_use_theme(const ConnTextTheme *theme) {
+    conn_mock_profile = theme->preview;
+}
+
+UINTN conn_mock_entry_count(int profile) {
+    return profile == CONN_PREVIEW_CLOUDBSD ? NMOCK_CLOUDBSD : NMOCK;
+}
 
 static void copy(char *dst, UINTN cap, const char *src) {
     strncpy(dst, src, cap - 1);
@@ -48,7 +56,7 @@ static void copy(char *dst, UINTN cap, const char *src) {
 
 EFI_STATUS conn_scan(ConnFw *Fw, ConnEntryList *out, ConnBootTarget *targets) {
     (void)Fw;
-    BOOLEAN release = conn_mock_profile == CONN_MOCK_CLOUDBSD;
+    BOOLEAN release = conn_mock_profile == CONN_PREVIEW_CLOUDBSD;
     const MockEntry *mock = release ? MOCK_CLOUDBSD : MOCK;
     UINTN total = release ? NMOCK_CLOUDBSD : NMOCK;
     UINTN n = total < CONN_MAX_ENTRIES ? total : CONN_MAX_ENTRIES;

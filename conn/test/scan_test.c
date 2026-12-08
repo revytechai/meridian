@@ -27,6 +27,12 @@ static void row_text(const ConnGrid *g, INTN row, INTN col, char *out, UINTN cap
     out[n] = '\0';
 }
 
+// Where a menu row keeps its label and its detail line; the release menu is
+// two boot environments and one other system.
+#define ENTRY_NAME_COL 5
+#define ENTRY_SUB_COL 23
+#define RELEASE_ENTRIES 3
+
 static void scan_with(int profile, ConnEntryList *list)
 {
     ConnBootTarget targets[CONN_MAX_ENTRIES];
@@ -38,8 +44,9 @@ static void scan_with(int profile, ConnEntryList *list)
 static void test_upstream_profile(void)
 {
     ConnEntryList l;
-    scan_with(CONN_MOCK_UPSTREAM, &l);
-    CHECK(l.count == 10, "upstream's sample menu still has its ten entries");
+    scan_with(CONN_PREVIEW_UPSTREAM, &l);
+    CHECK(l.count == conn_mock_entry_count(CONN_PREVIEW_UPSTREAM),
+          "upstream's sample menu keeps all its entries");
     CHECK(strcmp(l.entry[0].name, "MACOS GOLDEN GATE") == 0, "and still starts with macOS");
 }
 
@@ -50,8 +57,10 @@ static void test_cloudbsd_profile(void)
     ConnGrid g;
     char text[CONN_COLS + 1];
 
-    scan_with(CONN_MOCK_CLOUDBSD, &l);
-    CHECK(l.count == 3, "a CloudBSD release shows its two boot environments and one other system");
+    scan_with(CONN_PREVIEW_CLOUDBSD, &l);
+    CHECK(l.count == conn_mock_entry_count(CONN_PREVIEW_CLOUDBSD),
+          "a CloudBSD release shows its boot environments and one other system");
+    CHECK(l.count == RELEASE_ENTRIES, "two boot environments and one other system");
     CHECK(strcmp(l.entry[0].name, "CLOUDBSD") == 0 && strstr(l.entry[0].sub, "16.0-CURRENT") != NULL,
           "the first entry is CloudBSD 16.0-CURRENT");
     CHECK(strstr(l.entry[0].sub, "cloudbsd-base") != NULL, "the base boot environment is listed");
@@ -64,20 +73,56 @@ static void test_cloudbsd_profile(void)
 
     conn_model_init(&model, &l);
     conn_build_text_grid(&g, &l, &model, &CONN_TXT_CLOUDBSD);
-    row_text(&g, 4, 5, text, sizeof text);
-    CHECK(strncmp(text, "CloudBSD", 8) == 0, "the menu spells the name CloudBSD");
-    row_text(&g, 4, 23, text, sizeof text);
+    row_text(&g, CONN_MENU_FIRST_ROW, ENTRY_NAME_COL, text, sizeof text);
+    CHECK(strncmp(text, "CloudBSD", strlen("CloudBSD")) == 0, "the menu spells the name CloudBSD");
+    row_text(&g, CONN_MENU_FIRST_ROW, ENTRY_SUB_COL, text, sizeof text);
     CHECK(strstr(text, "cloudbsd-base") != NULL, "and keeps the boot environment name as it is");
-    row_text(&g, 5, 23, text, sizeof text);
+    row_text(&g, CONN_MENU_FIRST_ROW + 1, ENTRY_SUB_COL, text, sizeof text);
     CHECK(strstr(text, "uvm-test") != NULL, "including the test environment");
+}
+
+// Which sample menu a theme is shown against is the theme's own field, not its
+// place in the theme table: a theme of ours added before id 3 would still get
+// our menu, and an upstream-style theme added last would still get upstream's.
+static const ConnTextTheme ours_first = {
+    CONN_THEME_COLOURS(CONN_HEX(0x101010), CONN_HEX(0x202020), CONN_HEX(0x303030),
+                       CONN_HEX(0x404040), CONN_HEX(0x505050), CONN_HEX(0x606060),
+                       CONN_HEX(0x707070), CONN_HEX(0x808080)),
+    .name = "Fixture",
+    .preview = CONN_PREVIEW_CLOUDBSD,
+};
+
+static void test_theme_picks_its_menu(void)
+{
+    ConnEntryList l;
+    const ConnTextTheme *upstream[] = {&CONN_TXT_ATARI, &CONN_TXT_PDP, &CONN_TXT_C64};
+    const ConnTextTheme *release[] = {&CONN_TXT_CLOUDBSD, &CONN_TXT_HACKMIAMI, &CONN_TXT_BENDERBSD,
+                                      &CONN_TXT_WICKVALE, &ours_first};
+
+    for (UINTN i = 0; i < ARRAY_SIZE(upstream); i++) {
+        conn_mock_use_theme(upstream[i]);
+        scan_with(conn_mock_profile, &l);
+        CHECK(strcmp(l.entry[0].name, "MACOS GOLDEN GATE") == 0, upstream[i]->name);
+    }
+    for (UINTN i = 0; i < ARRAY_SIZE(release); i++) {
+        conn_mock_use_theme(release[i]);
+        scan_with(conn_mock_profile, &l);
+        CHECK(strcmp(l.entry[0].name, "CLOUDBSD") == 0, release[i]->name);
+    }
+    for (UINTN i = 0; i < CONN_THEME_COUNT; i++) {
+        BOOLEAN is_upstream = i < ARRAY_SIZE(upstream);
+        CHECK(conn_themes[i]->preview == (is_upstream ? CONN_PREVIEW_UPSTREAM : CONN_PREVIEW_CLOUDBSD),
+              conn_themes[i]->name);
+    }
 }
 
 int main(void)
 {
     test_upstream_profile();
     test_cloudbsd_profile();
+    test_theme_picks_its_menu();
     if (fails == 0)
-        printf("PASS  scan_test (upstream sample menu, CloudBSD release menu)\n");
+        printf("PASS  scan_test (upstream sample menu, CloudBSD release menu, each theme picks its own)\n");
     else
         printf("FAIL  scan_test: %d assertion(s)\n", fails);
     return fails == 0 ? 0 : 1;
