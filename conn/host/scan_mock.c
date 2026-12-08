@@ -3,6 +3,7 @@
 
 #include "conn_core.h"
 #include "efi_env.h"
+#include "shim.h"
 #include <string.h>
 
 typedef struct {
@@ -27,6 +28,19 @@ static const MockEntry MOCK[] = {
 };
 #define NMOCK ((UINTN)(sizeof(MOCK) / sizeof(MOCK[0])))
 
+// What a CloudBSD release really shows: its own boot environments, and one
+// other system to show multi-boot. No made-up versions.
+static const MockEntry MOCK_CLOUDBSD[] = {
+    {"CLOUDBSD", "16.0-CURRENT \xC2\xB7 cloudbsd-base", "D0 P2", "loader.efi",
+     CONN_COBALT, FALSE},
+    {"CLOUDBSD", "16.0-CURRENT \xC2\xB7 uvm-test", "D0 P2", "loader.efi",
+     CONN_COBALT, FALSE},
+    {"WINDOWS 11", "NTFS \xC2\xB7 BOOTMGR", "D0 P1", "bootmgfw.efi", CONN_LAV, TRUE},
+};
+#define NMOCK_CLOUDBSD ((UINTN)(sizeof(MOCK_CLOUDBSD) / sizeof(MOCK_CLOUDBSD[0])))
+
+int conn_mock_profile = CONN_MOCK_UPSTREAM;
+
 static void copy(char *dst, UINTN cap, const char *src) {
     strncpy(dst, src, cap - 1);
     dst[cap - 1] = '\0';
@@ -34,17 +48,20 @@ static void copy(char *dst, UINTN cap, const char *src) {
 
 EFI_STATUS conn_scan(ConnFw *Fw, ConnEntryList *out, ConnBootTarget *targets) {
     (void)Fw;
-    UINTN n = NMOCK < CONN_MAX_ENTRIES ? NMOCK : CONN_MAX_ENTRIES;
+    BOOLEAN release = conn_mock_profile == CONN_MOCK_CLOUDBSD;
+    const MockEntry *mock = release ? MOCK_CLOUDBSD : MOCK;
+    UINTN total = release ? NMOCK_CLOUDBSD : NMOCK;
+    UINTN n = total < CONN_MAX_ENTRIES ? total : CONN_MAX_ENTRIES;
     out->rng_nonce[0] = '\0';
     out->rng_source[0] = '\0';
     for (UINTN i = 0; i < n; i++) {
         ConnEntry *e = &out->entry[i];
-        copy(e->name,   sizeof e->name,   MOCK[i].name);
-        copy(e->sub,    sizeof e->sub,    MOCK[i].sub);
-        copy(e->part,   sizeof e->part,   MOCK[i].part);
-        copy(e->loader, sizeof e->loader, MOCK[i].loader);
-        e->accent = MOCK[i].accent;
-        e->locked = MOCK[i].locked;
+        copy(e->name,   sizeof e->name,   mock[i].name);
+        copy(e->sub,    sizeof e->sub,    mock[i].sub);
+        copy(e->part,   sizeof e->part,   mock[i].part);
+        copy(e->loader, sizeof e->loader, mock[i].loader);
+        e->accent = mock[i].accent;
+        e->locked = mock[i].locked;
         targets[i].volume = NULL;
         targets[i].path[0] = 0;
         targets[i].has_guid = FALSE;

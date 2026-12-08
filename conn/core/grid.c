@@ -50,6 +50,7 @@ static INTN ucs_len(const char *s) {
 // APFS into "Apfs", which is how you tell a boot manager nobody ever looked at.
 // Matched case-insensitively against a whole word; the spelling here wins.
 static const char *const CANON[] = {
+    "CloudBSD",    "cloudbsd-base", "uvm-test",
     "macOS",       "iOS",  "OS",     "FreeBSD",   "OpenBSD", "NetBSD",  "DragonFly", "GhostBSD",
     "MidnightBSD", "BSD",  "9front", "openSUSE",  "GNU",     "PC-BSD",  "APFS",      "HFS",
     "NTFS",        "ZFS",  "UFS",    "FFS",       "BFS",     "XFS",     "JFS",       "GEFS",

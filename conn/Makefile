@@ -43,7 +43,7 @@ GOLD     := test/golden
 MAGICK   := $(shell command -v magick 2>/dev/null)
 COMPARE  := $(if $(MAGICK),$(MAGICK) compare,compare)
 
-.PHONY: all clean render font splash test golden smoke uitest editlinetest listtest paneltest themetest
+.PHONY: all clean render font splash test golden smoke uitest editlinetest listtest paneltest themetest scantest
 
 all: $(PNGBIN)
 
@@ -93,7 +93,11 @@ themetest: | $(BUILD)
 	@$(CC) $(CFLAGS) -DCONN_DEFAULT_THEME=CLOUDBSD -DCONN_TEST_EXPECT_CLOUDBSD -o $(BUILD)/conn-themetest-default core/paint.c core/grid.c core/widget_clock.c core/text_gop.c $(THEMES) core/ui.c core/app.c $(STATE_MACHINE) test/theme_test.c
 	@$(BUILD)/conn-themetest-default
 
-test: $(GOLDBIN) uitest editlinetest listtest paneltest themetest
+scantest: | $(BUILD)
+	@$(CC) $(CFLAGS) -o $(BUILD)/conn-scantest core/paint.c core/grid.c core/widget_clock.c $(THEMES) core/ui.c core/app.c $(STATE_MACHINE) host/scan_mock.c test/scan_test.c
+	@$(BUILD)/conn-scantest
+
+test: $(GOLDBIN) uitest editlinetest listtest paneltest themetest scantest
 	@$(GOLDBIN) $(BUILD)/_test-crt.png >/dev/null
 	@if $(COMPARE) -metric AE $(BUILD)/_test-crt.png $(GOLD)/text-crt.png null: 2>/dev/null; then \
 	   echo "PASS  text-crt  (pixel-identical to golden)"; \
