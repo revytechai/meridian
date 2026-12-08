@@ -123,8 +123,37 @@ static void test_cloudbsd_wordmark(void)
     CHECK(th->tagline == NULL, "CloudBSD prints no tagline");
 }
 
-// Every art grid has to be a rectangle of palette keys: a row of the wrong
-// width or a key with no ink would silently draw nothing.
+// The eight colour roles, as 0xRRGGBB in struct order: bg frame text dim hi
+// sel_bg index alert.
+static void check_roles(const ConnTextTheme *th, const UINT32 want[8], const char *who)
+{
+    const ConnColor got[8] = {th->bg,     th->frame,  th->text,  th->dim,
+                              th->hi,     th->sel_bg, th->index, th->alert};
+    BOOLEAN ok = TRUE;
+    for (UINTN i = 0; i < 8; i++)
+        if ((got[i] & 0x00FFFFFFu) != want[i]) ok = FALSE;
+    CHECK(ok, who);
+}
+
+// A baked image has to be a whole number of records whose runs cover exactly
+// w*h pixels, or it would silently draw a torn picture.
+static void check_image(const ConnImage *img, UINTN w, UINTN h, const char *who)
+{
+    UINTN px = 0;
+    BOOLEAN runs_ok = TRUE;
+    CHECK(img->w == w && img->h == h, who);
+    CHECK(img->rle_len % CONN_IMAGE_RECORD == 0, "the image has no partial record");
+    for (UINTN i = 0; i + CONN_IMAGE_RECORD <= img->rle_len; i += CONN_IMAGE_RECORD) {
+        if (img->rle[i] == 0) runs_ok = FALSE;
+        px += img->rle[i];
+    }
+    CHECK(runs_ok, "every run is at least one pixel");
+    CHECK(px == img->w * img->h, "the runs cover the image exactly");
+}
+
+// The splash mark is 32x32 art drawn at 3x, so 96x96 pixels.
+#define MARK_SIDE 96
+
 static void test_cloudbsd_art(void)
 {
     const ConnTextTheme *th = conn_themes[CONN_THEME_CLOUDBSD];
@@ -132,32 +161,7 @@ static void test_cloudbsd_art(void)
         CHECK(0, "CloudBSD carries a splash mark");
         return;
     }
-    const ConnArt *art = th->splash;
-    CHECK(art->cols == 32 && art->rows == 32, "splash grid is 32x32");
-    CHECK(art->scale == 3 && art->col == 50 && art->row == 18,
-          "splash sits bottom right of the menu pane at 3x");
-    CHECK(strlen(art->keys) <= CONN_ART_INKS, "palette fits the ink table");
-    BOOLEAN widths_ok = TRUE, keys_ok = TRUE, inks_ok = TRUE;
-    for (UINTN r = 0; r < art->rows; r++) {
-        if (art->grid[r] == NULL || strlen(art->grid[r]) != art->cols) widths_ok = FALSE;
-        if (art->grid[r] == NULL) continue;
-        for (UINTN c = 0; c < art->cols; c++) {
-            char k = art->grid[r][c];
-            if (k == '.') continue;
-            if (strchr(art->keys, k) == NULL) keys_ok = FALSE;
-        }
-    }
-    for (UINTN i = 0; i < strlen(art->keys); i++) {
-        if (CONN_A(art->ink[i]) != 0xFF) inks_ok = FALSE;
-    }
-    CHECK(widths_ok, "every splash row is exactly 32 wide");
-    CHECK(keys_ok, "every splash key has an ink");
-    CHECK(inks_ok, "every splash ink is opaque");
-    CHECK(rgb_is(art->ink[0], 0x1E, 0x29, 0x3B), "splash ink 0 is slate #1e293b");
-    CHECK(rgb_is(art->ink[1], 0x33, 0x41, 0x55), "splash ink 1 is the bevel #334155");
-    CHECK(rgb_is(art->ink[2], 0x00, 0x52, 0x9B), "splash ink 2 is brand blue #00529B");
-    CHECK(rgb_is(art->ink[3], 0x22, 0xD3, 0xEE), "splash ink 3 is cyan #22d3ee");
-    CHECK(rgb_is(art->ink[4], 0xFF, 0xFF, 0xFF), "splash ink 4 is white #FFFFFF");
+    check_image(th->splash, MARK_SIDE, MARK_SIDE, "the CloudBSD mark is 96x96");
 }
 
 static void test_header(void)
@@ -239,8 +243,8 @@ static void test_art_gate(void)
 }
 
 // Art draws only where the grid is empty, so a full menu hides the splash and
-// a short one shows it. The bevel ink #334155 is used by nothing else on the
-// CloudBSD screen, which makes it a clean witness.
+// a short one shows it. Anything that is not the ground colour inside the
+// splash rectangle is the mark, because nothing else sits there.
 static void test_art_pixels(void)
 {
     ConnEntryList l;
@@ -258,20 +262,21 @@ static void test_art_pixels(void)
         return;
     }
 
-    const ConnArt *art = th->splash;
-    INTN x0 = conn_col_x(art->col), y0 = conn_row_y(art->row);
-    INTN side = (INTN)(art->cols * art->scale);
+    INTN x0 = conn_col_x(CONN_SPLASH_COL), y0 = conn_row_y(CONN_SPLASH_ROW);
+    INTN side = (INTN)th->splash->w;
+    UINTN area = (UINTN)side * (UINTN)side;
+    UINT32 bg_r = CONN_R(th->bg), bg_g = CONN_G(th->bg), bg_b = CONN_B(th->bg);
 
     mklist(&l, 3);
     conn_model_init(&model, &l);
     conn_render_to_surface(&s, &l, &model, th);
-    CHECK(count_rgb_in_rect(&s, x0, y0, side, side, 0x33, 0x41, 0x55) > 0,
+    CHECK(area - count_rgb_in_rect(&s, x0, y0, side, side, bg_r, bg_g, bg_b) > 0,
           "a short menu shows the splash mark");
 
     mklist(&l, 18);
     conn_model_init(&model, &l);
     conn_render_to_surface(&s, &l, &model, th);
-    CHECK(count_rgb_in_rect(&s, x0, y0, side, side, 0x33, 0x41, 0x55) == 0,
+    CHECK(count_rgb_in_rect(&s, x0, y0, side, side, bg_r, bg_g, bg_b) == area,
           "a full menu hides the splash mark instead of drawing over entries");
 
     free(s.px);
@@ -304,6 +309,58 @@ static void test_efi_table(void)
           "no theme colour asks for a console background above 7");
 }
 
+// A console background is 0..7; every colour of every theme must land on one.
+static void test_efi_all_themes(void)
+{
+    for (UINTN i = 0; i < CONN_THEME_COUNT; i++) {
+        const ConnTextTheme *th = conn_themes[i];
+        const ConnColor role[] = {th->bg, th->frame, th->text, th->dim, th->hi,
+                                  th->sel_bg, th->index, th->alert};
+        BOOLEAN ok = TRUE;
+        for (UINTN r = 0; r < sizeof role / sizeof role[0]; r++)
+            if (conn_efi_bg(role[r]) > CONN_EFI_LGRAY) ok = FALSE;
+        CHECK(ok, th->name);
+    }
+}
+
+// Name, the eight roles and the CRT flag of a release theme; none uses OS accents.
+static void check_theme(const ConnTextTheme *th, const char *name, const UINT32 want[8],
+                        BOOLEAN crt)
+{
+    CHECK(strcmp(th->name, name) == 0, name);
+    check_roles(th, want, name);
+    CHECK(th->crt == crt && th->accents == FALSE, "CRT flag set as designed, no OS accents");
+}
+
+// BenderBSD: brushed steel, parchment eyes, green felt; visor-eyes mark.
+static void test_benderbsd(void)
+{
+    const ConnTextTheme *th = conn_themes[CONN_THEME_BENDERBSD];
+    ConnEntryList l;
+    ConnModel model;
+    ConnGrid g;
+
+    static const UINT32 roles[8] = {0x0B1212, 0xA6C1D6, 0xC8DEEC, 0x7CA4BD,
+                                    0xFFFBC7, 0x12472D, 0xFF4500, 0xF5A623};
+    check_theme(th, "BenderBSD", roles, TRUE);
+    CHECK(th->wordmark_art == NULL && th->wordmark[2].text == NULL, "BenderBSD wordmark is text, two parts");
+    CHECK(th->wordmark[0].text != NULL && strcmp(th->wordmark[0].text, "Bender") == 0 &&
+              th->wordmark[1].text != NULL && strcmp(th->wordmark[1].text, "BSD") == 0,
+          "the wordmark reads BenderBSD");
+    if (th->splash == NULL) {
+        CHECK(0, "BenderBSD carries a splash mark");
+        return;
+    }
+    check_image(th->splash, MARK_SIDE, MARK_SIDE, "the BenderBSD mark is 96x96");
+
+    mklist(&l, 3);
+    conn_model_init(&model, &l);
+    conn_build_text_grid(&g, &l, &model, th);
+    CHECK(g.cell[1][3].ch == 'B' && g.cell[1][9].ch == 'B' && g.cell[1][13].ch == 'B',
+          "wordmark at col 3, BOOT MANAGER at col 13");
+    CHECK(g.cell[1][34].ch == 'U', "the tagline UNIT 22 sits after the title");
+}
+
 // HackMiami: the official wordmark image and the year mark printed
 // literally as "%27" (brand rule 1): percent sign, then 27.
 static void test_hackmiami(void)
@@ -313,25 +370,15 @@ static void test_hackmiami(void)
     ConnModel model;
     ConnGrid g;
 
-    CHECK(strcmp(th->name, "HackMiami") == 0, "index 4 is HackMiami");
-    CHECK(rgb_is(th->bg, 0x00, 0x00, 0x00) && rgb_is(th->frame, 0x80, 0x80, 0x80) &&
-              rgb_is(th->text, 0xD8, 0xD8, 0xD8) && rgb_is(th->dim, 0x8E, 0x8E, 0x8E) &&
-              rgb_is(th->hi, 0xFF, 0x7A, 0x00) && rgb_is(th->sel_bg, 0x33, 0x19, 0x00),
-          "HackMiami palette is black, steel grey and orange");
-    CHECK(th->crt == TRUE && th->accents == FALSE, "HackMiami keeps the CRT pass, no OS accents");
+    static const UINT32 roles[8] = {0x000000, 0x808080, 0xD8D8D8, 0x8E8E8E,
+                                    0xFF7A00, 0x331900, 0x8E8E8E, 0xFF7A00};
+    check_theme(th, "HackMiami", roles, TRUE);
     CHECK(th->splash == NULL, "HackMiami draws no hand-made mark, only the official wordmark");
 
     const ConnImage *img = th->wordmark_art;
-    CHECK(img != NULL && img->w == 145 && img->h == 24, "the wordmark image is 145x24");
+    CHECK(img != NULL, "HackMiami carries the wordmark image");
     if (img == NULL) return;
-    UINTN px = 0, records = 0;
-    for (UINTN i = 0; i + CONN_IMAGE_RECORD <= img->rle_len; i += CONN_IMAGE_RECORD) {
-        CHECK(img->rle[i] > 0, "every run is at least one pixel");
-        px += img->rle[i];
-        records++;
-    }
-    CHECK(px == img->w * img->h, "the runs cover the image exactly");
-    CHECK(img->rle_len == records * CONN_IMAGE_RECORD, "no partial record at the end");
+    check_image(img, 145, 24, "the wordmark image is 145x24");
 
     mklist(&l, 3);
     conn_model_init(&model, &l);
@@ -381,9 +428,11 @@ int main(void)
     test_art_pixels();
     test_efi_table();
     test_hackmiami();
+    test_benderbsd();
+    test_efi_all_themes();
 
     if (fails == 0)
-        printf("PASS  theme_test (roles, wordmark, art, text-mode table, HackMiami)\n");
+        printf("PASS  theme_test (roles, wordmark, art, text-mode table, HackMiami, BenderBSD)\n");
     else
         printf("FAIL  theme_test: %d assertion(s)\n", fails);
     return fails == 0 ? 0 : 1;

@@ -8,12 +8,6 @@
 // Menu pane columns run 1..58; col 59 is the rail.
 #define CONN_ART_PANE_END 59
 
-static const char *strchr_key(const char *keys, char k) {
-    for (; *keys != '\0'; keys++)
-        if (*keys == k) return keys;
-    return NULL;
-}
-
 // Alpha-blends an RGBA image with its top-left corner at (x,y).
 static VOID draw_image(ConnSurface *s, INTN x, INTN y, const ConnImage *img) {
     UINTN px = 0, total = img->w * img->h;
@@ -31,30 +25,16 @@ static VOID draw_image(ConnSurface *s, INTN x, INTN y, const ConnImage *img) {
 
 // Art is decoration: it draws only when the menu pane rows it covers hold no
 // entry, so a long list is never overdrawn.
-static BOOLEAN art_rows_free(const ConnGrid *g, const ConnArt *art) {
-    INTN rows = ((INTN)(art->rows * art->scale) + CH - 1) / CH;
-    for (INTN row = art->row; row < art->row + rows; row++) {
-        if (row < 0 || row >= CONN_ROWS) return FALSE;
+static BOOLEAN splash_rows_free(const ConnGrid *g, const ConnImage *img) {
+    INTN rows = ((INTN)img->h + CH - 1) / CH;
+    for (INTN row = CONN_SPLASH_ROW; row < CONN_SPLASH_ROW + rows; row++) {
+        if (row >= CONN_ROWS) return FALSE;
         for (INTN col = 1; col < CONN_ART_PANE_END; col++) {
             const ConnCell *c = &g->cell[row][col];
             if (c->ch != 0x20 || CONN_A(c->bg) != 0) return FALSE;
         }
     }
     return TRUE;
-}
-
-static VOID draw_art(ConnSurface *s, const ConnArt *art) {
-    INTN x0 = conn_col_x(art->col), y0 = conn_row_y(art->row);
-    INTN sc = (INTN)art->scale;
-    for (UINTN r = 0; r < art->rows; r++) {
-        for (UINTN c = 0; c < art->cols; c++) {
-            const char *hit;
-            char k = art->grid[r][c];
-            if (k == CONN_ART_NO_INK || (hit = strchr_key(art->keys, k)) == NULL) continue;
-            conn_fill_rect(s, x0 + (INTN)c * sc, y0 + (INTN)r * sc, sc, sc,
-                           art->ink[hit - art->keys]);
-        }
-    }
 }
 
 VOID conn_text_to_gop(ConnSurface *s, const ConnGrid *g, const ConnTextTheme *th) {
@@ -76,8 +56,8 @@ VOID conn_text_to_gop(ConnSurface *s, const ConnGrid *g, const ConnTextTheme *th
     if (th->wordmark_art != NULL)
         draw_image(s, conn_col_x(CONN_HEADER_BRAND_COL),
                    conn_row_y(1) + ((INTN)CH - (INTN)th->wordmark_art->h) / 2, th->wordmark_art);
-    if (g->draw_art && th->splash != NULL && art_rows_free(g, th->splash))
-        draw_art(s, th->splash);
+    if (g->draw_art && th->splash != NULL && splash_rows_free(g, th->splash))
+        draw_image(s, conn_col_x(CONN_SPLASH_COL), conn_row_y(CONN_SPLASH_ROW), th->splash);
 
     if (th->crt) {
         conn_scanlines(s, 76);

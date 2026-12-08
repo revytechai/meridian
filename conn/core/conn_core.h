@@ -111,21 +111,6 @@ typedef struct
     UINTN rle_len;
 } ConnImage;
 
-#define CONN_ART_INKS 8
-#define CONN_ART_NO_INK '.'
-
-// A small pixel-art mark: one character per pixel, each character a key into
-// the palette. CONN_ART_NO_INK leaves the pixel alone. The mark is drawn at
-// grid cell (col,row), every pixel scaled up to scale x scale screen pixels.
-typedef struct
-{
-    UINTN cols, rows, scale;
-    INTN col, row;
-    const char *keys;
-    const char *const *grid;
-    ConnColor ink[CONN_ART_INKS];
-} ConnArt;
-
 // One run of the header wordmark: text in its own ink.
 typedef struct
 {
@@ -135,11 +120,14 @@ typedef struct
 
 #define CONN_WORDMARK_PARTS 3
 #define CONN_HEADER_BRAND_COL 3
+#define CONN_SPLASH_COL 50
+#define CONN_SPLASH_ROW 18
 
 // Colour roles. sel_bg fills the selected row, index numbers the unselected
 // ones, alert marks a failure. The wordmark (an image, text parts, or both in
 // that order) takes the top-left header slot and, when present, the theme-name
-// label gives way to the tagline. splash is optional art for the menu pane.
+// label gives way to the tagline. splash is an optional
+// image for the bottom right of the menu pane (CONN_SPLASH_COL/ROW).
 typedef struct
 {
     ConnColor bg, frame, text, dim, hi;
@@ -151,7 +139,7 @@ typedef struct
     UINTN wordmark_art_cols;
     ConnWordPart wordmark[CONN_WORDMARK_PARTS];
     const char *tagline;
-    const ConnArt *splash;
+    const ConnImage *splash;
 } ConnTextTheme;
 
 // The eight colour roles of a theme, in order: bg frame text dim hi sel_bg index alert.
@@ -165,6 +153,7 @@ extern const ConnTextTheme CONN_TXT_PDP;
 extern const ConnTextTheme CONN_TXT_C64;
 extern const ConnTextTheme CONN_TXT_CLOUDBSD;
 extern const ConnTextTheme CONN_TXT_HACKMIAMI;
+extern const ConnTextTheme CONN_TXT_BENDERBSD;
 
 // Theme ids index conn_themes[] and are stored in NVRAM: never renumber.
 enum
@@ -174,6 +163,7 @@ enum
     CONN_THEME_C64,
     CONN_THEME_CLOUDBSD,
     CONN_THEME_HACKMIAMI,
+    CONN_THEME_BENDERBSD,
     CONN_THEME_COUNT
 };
 extern const ConnTextTheme *const conn_themes[CONN_THEME_COUNT];

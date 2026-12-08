@@ -2,12 +2,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Abdelkader Boudih <oss@seuros.com>
 #
-# Conn image baker: scales a PNG to a fixed height with ImageMagick and writes
-# it as a C source file holding a ConnImage (8-bit RGBA, row-major). Offline
-# only: the firmware never reads a PNG.
+# Conn image baker. Writes a ConnImage as a C source file: run-length RGBA
+# records of CONN_IMAGE_RECORD bytes (run, r, g, b, a), see core/conn_core.h,
+# held in one string literal. Offline only: the firmware never reads a PNG.
 #
-# Regenerate with:
-#   python3 conn/tools/bake_image.py SRC.png HEIGHT SYMBOL OUT.c "source note"
+#   bake_image.py png  SRC.png  HEIGHT SYMBOL OUT.c NOTE [CROP]
+#       scale a PNG to HEIGHT pixels high with ImageMagick; CROP is an
+#       ImageMagick geometry (WxH+X+Y) applied first
+#   bake_image.py grid SRC.grid SCALE  SYMBOL OUT.c NOTE
+#       a character-grid mark (conn/art/marks/*.grid: "key=#rrggbb" lines,
+#       "---", then rows of keys), every pixel repeated SCALE x SCALE times
+#
+# NOTE is written into the file header as the source of the picture.
 
 import subprocess
 import sys
@@ -15,37 +21,79 @@ import sys
 BYTES_PER_PIXEL = 4
 BYTES_PER_LINE = 20
 MAX_RUN = 255
+NO_INK = "none"
+ALPHA_OPAQUE = 255
+RGBA_TRANSPARENT = (0, 0, 0, 0)
 
 
-def main(argv):
-    if len(argv) != 6:
-        sys.stderr.write(__doc__)
-        return 2
-    src, height, symbol, out, note = argv[1], int(argv[2]), argv[3], argv[4], argv[5]
-    geometry = subprocess.run(
-        ["magick", src, "-resize", "x%d" % height, "-format", "%w %h", "info:"],
-        check=True, capture_output=True, text=True).stdout.split()
-    w, h = int(geometry[0]), int(geometry[1])
-    raw = subprocess.run(
-        ["magick", src, "-resize", "x%d" % height, "-depth", "8", "rgba:-"],
-        check=True, capture_output=True).stdout
-    if len(raw) != w * h * BYTES_PER_PIXEL:
-        sys.stderr.write("unexpected raw size %d for %dx%d\n" % (len(raw), w, h))
-        return 1
-    # Run-length records: run length, then r, g, b, a (see ConnImage).
-    records = []
-    i = 0
+def raster_png(src, height, crop):
+    cmd = ["magick", src] + (["-crop", crop, "+repage"] if crop else []) + ["-resize", "x%d" % height]
+    geometry = subprocess.run(cmd + ["-format", "%w %h", "info:"],
+                              check=True, capture_output=True, text=True).stdout.split()
+    raw = subprocess.run(cmd + ["-depth", "8", "rgba:-"], check=True, capture_output=True).stdout
+    return int(geometry[0]), int(geometry[1]), raw
+
+
+def parse_grid(src):
+    palette, rows, in_rows = {}, [], False
+    for line in open(src).read().splitlines():
+        if line.startswith("#") or not line.strip():
+            continue
+        if line == "---":
+            in_rows = True
+        elif in_rows:
+            rows.append(line)
+        else:
+            key, value = line.split("=", 1)
+            palette[key] = value
+    return palette, rows
+
+
+def rgba_of(value):
+    if value == NO_INK:
+        return RGBA_TRANSPARENT
+    return (int(value[1:3], 16), int(value[3:5], 16), int(value[5:7], 16), ALPHA_OPAQUE)
+
+
+def raster_grid(src, scale):
+    palette, rows = parse_grid(src)
+    width = len(rows[0])
+    if any(len(r) != width for r in rows):
+        raise SystemExit("%s: rows differ in width" % src)
+    out = bytearray()
+    for row in rows:
+        line = b"".join(bytes(rgba_of(palette[key])) * scale for key in row)
+        out += line * scale
+    return width * scale, len(rows) * scale, bytes(out)
+
+
+def records(raw):
+    out, i = [], 0
     while i < len(raw):
         pixel = raw[i:i + BYTES_PER_PIXEL]
         run = 1
         while (run < MAX_RUN and i + (run + 1) * BYTES_PER_PIXEL <= len(raw)
                and raw[i + run * BYTES_PER_PIXEL:i + (run + 1) * BYTES_PER_PIXEL] == pixel):
             run += 1
-        records.extend([run] + list(pixel))
+        out.extend([run] + list(pixel))
         i += run * BYTES_PER_PIXEL
-    # One string literal, an octal escape per byte, continued across source
-    # lines with a backslash so it stays a single token.
-    escaped = ["\\%03o" % v for v in records]
+    return out
+
+
+def main(argv):
+    if len(argv) not in (7, 8) or argv[1] not in ("png", "grid"):
+        sys.stderr.write(__doc__)
+        return 2
+    mode, src, number, symbol, out, note = argv[1:7]
+    if mode == "png":
+        w, h, raw = raster_png(src, int(number), argv[7] if len(argv) == 8 else None)
+    else:
+        w, h, raw = raster_grid(src, int(number))
+    if len(raw) != w * h * BYTES_PER_PIXEL:
+        sys.stderr.write("unexpected raw size %d for %dx%d\n" % (len(raw), w, h))
+        return 1
+    recs = records(raw)
+    escaped = ["\\%03o" % v for v in recs]
     lines = ["".join(escaped[i:i + BYTES_PER_LINE]) for i in range(0, len(escaped), BYTES_PER_LINE)]
     with open(out, "w") as f:
         f.write("// SPDX-License-Identifier: GPL-3.0-or-later\n")
@@ -55,7 +103,7 @@ def main(argv):
         f.write('#include "conn_core.h"\n\n')
         f.write("static const char %s_rle[] =\n\"" % symbol)
         f.write("\\\n".join(lines) + "\";\n\n")
-        f.write("const ConnImage %s = {%d, %d, (const UINT8 *)%s_rle, %d};\n" % (symbol, w, h, symbol, len(records)))
+        f.write("const ConnImage %s = {%d, %d, (const UINT8 *)%s_rle, %d};\n" % (symbol, w, h, symbol, len(recs)))
     sys.stdout.write("%s: %dx%d\n" % (out, w, h))
     return 0
 

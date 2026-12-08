@@ -16,59 +16,7 @@
 
 #include "conn_core.h"
 
-#define CLOUD_SIDE 32
-
-static const char *const cloud_grid[CLOUD_SIDE] = {
-    "................................",
-    "................................",
-    "................................",
-    "................................",
-    "................................",
-    ".............ccccccc............",
-    "...........ccbbbbbbbcc..........",
-    "..........cbbbbbbbbbbbc.........",
-    ".........cbbbbbbbbbbbbbb........",
-    "........bbbbbbbbbbbbbbbbb.......",
-    "......ccbbbbbbbbbbbbbbbbb.......",
-    ".....cbbbbbbbbbbbbbbbbbbbb......",
-    "....cbbbbbbbbbbbbbbbbbbbbbbc....",
-    "....bbbbbbbbbbbbbbbbbbbbbbbbc...",
-    "...bbbbbbbwwbbbbbbbbbbbbbbbbbb..",
-    "...bbbbbbbbbwwbbbbbbbbbbbbbbbb..",
-    "...bbbbbbbbbbbwwbbbbbbbbbbbbbb..",
-    "...bbbbbbbbbwwbbbccccccbbbbbbb..",
-    "...bbbbbbbwwbbbbbccccccbbbbbbb..",
-    "....bbbbbbbbbbbbbbbbbbbbbbbbb...",
-    ".....bbbbbbbbbbbbbbbbbbbbbbb....",
-    "......ddddddddddddddddddddd.....",
-    "................................",
-    "................................",
-    "........sssssssssssssssss.......",
-    "..........sssssssssssss.........",
-    "................................",
-    "................................",
-    "................................",
-    "................................",
-    "................................",
-    "................................",
-};
-
-static const ConnArt cloud_mark = {
-    .cols = CLOUD_SIDE,
-    .rows = CLOUD_SIDE,
-    .scale = 3,
-    .col = 50,
-    .row = 18,
-    .keys = "sdbcw",
-    .grid = cloud_grid,
-    .ink = {
-        CONN_HEX(0x1E293B),
-        CONN_HEX(0x334155),
-        CONN_HEX(0x00529B),
-        CONN_HEX(0x22D3EE),
-        CONN_HEX(0xFFFFFF),
-    },
-};
+extern const ConnImage cloudbsd_mark;
 
 const ConnTextTheme CONN_TXT_CLOUDBSD = {
     CONN_THEME_COLOURS(CONN_HEX(0x0F172A),
@@ -86,5 +34,5 @@ const ConnTextTheme CONN_TXT_CLOUDBSD = {
         {"Cloud", CONN_HEX(0xFFFFFF)},
         {"BSD", CONN_HEX(0x22D3EE)},
     },
-    .splash = &cloud_mark,
+    .splash = &cloudbsd_mark,
 };
