@@ -16,6 +16,9 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    // Each theme names the sample menu it is shown against.
+    conn_mock_use_theme(conn_themes[ti]);
+
     UINTN w = conn_text_width(), h = conn_text_height();
     ConnFw *fw = conn_host_init(w, h);
     if (!fw) { fprintf(stderr, "shim init failed\n"); return 1; }

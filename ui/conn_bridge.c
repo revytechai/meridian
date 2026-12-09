@@ -22,7 +22,7 @@
 extern BOOLEAN GraphicsScreenDirty;
 extern BOOLEAN SubScreenBoot;
 
-static UINTN gConnThemeIdx = 0;
+static UINTN gConnThemeIdx = CONN_DEFAULT_THEME_ID;
 
 static VOID ConnLoadTheme(VOID)
 {

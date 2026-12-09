@@ -114,63 +114,68 @@ VOID conn_vignette(ConnSurface *s, UINT32 max_opacity_255) {
     }
 }
 
-enum { E_BLACK=0, E_BLUE=1, E_GREEN=2, E_CYAN=3, E_RED=4, E_MAGENTA=5,
-       E_BROWN=6, E_LGRAY=7, E_DGRAY=8, E_LBLUE=9, E_LGREEN=10, E_LCYAN=11,
-       E_LRED=12, E_LMAGENTA=13, E_YELLOW=14, E_WHITE=15 };
 
-UINT8 conn_efi_fg(ConnColor c) {
-    switch (c & 0x00FFFFFFu) {
-    case 0x000000: return E_BLACK;   case 0x0A0A0A: return E_BLACK;
-    case 0xFFFFFF: return E_WHITE;
-    case 0xFF9933: return E_YELLOW;
-    case 0xB9C0CC: return E_LGRAY;
-    case 0x6B7280: return E_DGRAY;
-    case 0x99CCEE: return E_LCYAN;
-    case 0x7788DD: return E_LBLUE;
-    case 0xCC99CC: return E_LMAGENTA;
-    case 0xCC6677: return E_LRED;
-    case 0xFFCC66: return E_YELLOW;
-    case 0xFFCC99: return E_YELLOW;
-    case 0xFF8866: return E_LRED;
-    case 0x99DDBB: return E_LGREEN;
-    case 0xDD8899: return E_LMAGENTA;
-    case 0x66CCCC: return E_LCYAN;
-    case 0xCC3333:
-        return E_LRED;
-    case 0x4488CC:
-        return E_LBLUE;
-    case 0xDDBB33:
-        return E_YELLOW;
-    default:       return E_LGRAY;
-    }
+// The colours the framework itself draws with, and the console pair of each:
+// the shared accent colours (CONN_AMBER and the rest of conn_core.h) and the
+// two inks conn_contrast picks. Sorted by colour. Each entry is 0xRRGGBBPP: the
+// colour, then PP = (text colour << 4) | fill colour, both CONN_EFI_* values
+// (the comment names them). A colour a theme uses as one of its roles is not
+// here: the theme declares that pair (see CONN_THEME_CONSOLE). One literal per
+// row, because the duplicate scanner counts every token of a table of structs.
+#define EFI_MAP_FG_SHIFT 4
+#define EFI_MAP_FG_MASK 0xFu
+#define EFI_MAP_BG_MASK 0x7u
+#define EFI_MAP_RGB_SHIFT 8
+
+static const UINT32 efi_map[] = {
+    0x00000000, // 000000: black text, black fill
+    0x0A0A0A00, // 0A0A0A: black text, black fill
+    0x4488CC91, // 4488CC: lblue text, blue fill
+    0x66CCCCB3, // 66CCCC: lcyan text, cyan fill
+    0x7788DD91, // 7788DD: lblue text, blue fill
+    0x99CCEEB3, // 99CCEE: lcyan text, cyan fill
+    0x99DDBBA2, // 99DDBB: lgreen text, green fill
+    0xCC3333C4, // CC3333: lred text, red fill
+    0xCC6677C4, // CC6677: lred text, red fill
+    0xCC99CCD5, // CC99CC: lmagenta text, magenta fill
+    0xDD8899D5, // DD8899: lmagenta text, magenta fill
+    0xDDBB33E6, // DDBB33: yellow text, brown fill
+    0xFF8866C4, // FF8866: lred text, red fill
+    0xFF9933E6, // FF9933: yellow text, brown fill
+    0xFFCC66E6, // FFCC66: yellow text, brown fill
+    0xFFCC99E6, // FFCC99: yellow text, brown fill
+    0xFFFFFFF0, // FFFFFF: white text, black fill
+};
+
+static const ConnEfiPair efi_plain = CONN_PAIR_PLAIN;
+
+static ConnColor role_colour(const ConnTextTheme *th, UINTN role) {
+    const ConnColor roles[CONN_ROLE_COUNT] = {th->bg,     th->frame,  th->text,  th->dim,
+                                              th->hi,     th->sel_bg, th->index, th->alert};
+    return roles[role];
 }
 
-UINT8 conn_efi_bg(ConnColor c) {
-    switch (c & 0x00FFFFFFu) {
-    case 0x000000: return E_BLACK;
-    case 0xFF9933: return E_BROWN;
-    case 0x99CCEE: return E_CYAN;
-    case 0x7788DD: return E_BLUE;
-    case 0xCC99CC: return E_MAGENTA;
-    case 0xCC6677: return E_RED;
-    case 0xFFCC66: return E_BROWN;
-    case 0xFFCC99: return E_BROWN;
-    case 0xFF8866: return E_RED;
-    case 0x99DDBB: return E_GREEN;
-    case 0xDD8899: return E_MAGENTA;
-    case 0x66CCCC: return E_CYAN;
-    case 0xCC3333:
-        return E_RED;
-    case 0x4488CC:
-        return E_BLUE;
-    case 0xDDBB33:
-        return E_BROWN;
-    default:       return E_BLACK;
+static ConnEfiPair efi_pair(const ConnTextTheme *th, ConnColor c) {
+    UINT32 rgb = c & 0x00FFFFFFu;
+    if (th != NULL) {
+        for (UINTN r = 0; r < CONN_ROLE_COUNT; r++)
+            if ((role_colour(th, r) & 0x00FFFFFFu) == rgb) return th->console[r];
     }
+    for (UINTN i = 0; i < sizeof efi_map / sizeof efi_map[0]; i++) {
+        if ((efi_map[i] >> EFI_MAP_RGB_SHIFT) != rgb) continue;
+        ConnEfiPair pair = {(UINT8)((efi_map[i] >> EFI_MAP_FG_SHIFT) & EFI_MAP_FG_MASK),
+                            (UINT8)(efi_map[i] & EFI_MAP_BG_MASK)};
+        return pair;
+    }
+    return efi_plain;
 }
+
+UINT8 conn_efi_fg(const ConnTextTheme *th, ConnColor c) { return efi_pair(th, c).fg; }
+
+UINT8 conn_efi_bg(const ConnTextTheme *th, ConnColor c) { return efi_pair(th, c).bg; }
 
 UINT8 conn_efi_inverse_fg(UINT8 bg_index) {
-    return bg_index == E_LGRAY ? E_BLACK : E_WHITE;
+    return bg_index == CONN_EFI_LGRAY ? CONN_EFI_BLACK : CONN_EFI_WHITE;
 }
 
 ConnColor conn_contrast(ConnColor fill) {

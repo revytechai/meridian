@@ -174,9 +174,11 @@
     # Meridian's *file* log (which already records the volume scan via INFO_LOG),
     # so the drivers stay quiet (level 0) there. Driver-internal tracing is a
     # bench activity: use the NOOPT/forensic build (level 2) when you need it.
-    DEFINE RFT_BLD_REL      = -DMERIDIAN_DEBUG=0 -DMDEPKG_NDEBUG -DFSW_DEBUG_LEVEL=0
-    DEFINE RFT_BLD_DBG      = -DMERIDIAN_DEBUG=1 -DFSW_DEBUG_LEVEL=0
-    DEFINE RFT_BLD_NPT      = -DMERIDIAN_DEBUG=2 -DFSW_DEBUG_LEVEL=2
+    # Conn boot menu theme a fresh install starts in; override with build -D CONN_DEFAULT_THEME=CLOUDBSD.
+    DEFINE CONN_DEFAULT_THEME = ATARI
+    DEFINE RFT_BLD_REL      = -DMERIDIAN_DEBUG=0 -DMDEPKG_NDEBUG -DFSW_DEBUG_LEVEL=0 -DCONN_DEFAULT_THEME=$(CONN_DEFAULT_THEME)
+    DEFINE RFT_BLD_DBG      = -DMERIDIAN_DEBUG=1 -DFSW_DEBUG_LEVEL=0 -DCONN_DEFAULT_THEME=$(CONN_DEFAULT_THEME)
+    DEFINE RFT_BLD_NPT      = -DMERIDIAN_DEBUG=2 -DFSW_DEBUG_LEVEL=2 -DCONN_DEFAULT_THEME=$(CONN_DEFAULT_THEME)
 
     *_*_*_CC_FLAGS = -nostdlibinc
     *_*_*_CC_FLAGS = -DSTATE_MACHINE_FREESTANDING -I$(WORKSPACE)/MeridianPkg/Library/StateMachineLib -I$(WORKSPACE)/MeridianPkg/libstatemachines/include

@@ -84,6 +84,7 @@ VOID conn_model_init(ConnModel *model, const ConnEntryList *list) {
     }
     conn_ui_init(&model->ui, list);
     model->rail_top = 0;
+    model->globe_frame = 0;
 }
 
 ConnCommand conn_update(ConnModel *model, const ConnEntryList *list,

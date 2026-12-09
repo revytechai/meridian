@@ -118,3 +118,17 @@ path = [
 ]
 SPDX-FileCopyrightText = "2026 Abdelkader Boudih <oss@seuros.com>"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# ── Screenshots that show brand artwork: the CloudBSD orb head and the
+#    HackMiami wordmark are used with their owners' permission ───────────────
+
+[[annotations]]
+path = [
+    ".github/media/conn-cloudbsd.png",
+    ".github/media/conn-hackmiami.png",
+]
+SPDX-FileCopyrightText = [
+    "2026 Abdelkader Boudih <oss@seuros.com>",
+    "CloudBSD and HackMiami brand assets, used with permission",
+]
+SPDX-License-Identifier = "GPL-3.0-or-later AND LicenseRef-Brand-Assets"

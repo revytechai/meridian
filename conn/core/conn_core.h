@@ -40,6 +40,8 @@ typedef UINT32 ConnColor;
     ((ConnColor)(0xFF000000u | ((UINT32)(r) << 16u) | ((UINT32)(g) << 8u) | (UINT32)(b)))
 #define CONN_RGBA(r, g, b, a)                                                                      \
     ((ConnColor)(((UINT32)(a) << 24u) | ((UINT32)(r) << 16u) | ((UINT32)(g) << 8u) | (UINT32)(b)))
+// A colour from a 0xRRGGBB literal.
+#define CONN_HEX(rgb) CONN_RGB(((rgb) >> 16) & 0xFF, ((rgb) >> 8) & 0xFF, (rgb) & 0xFF)
 #define CONN_A(c) (((c) >> 24) & 0xFF)
 #define CONN_R(c) (((c) >> 16) & 0xFF)
 #define CONN_G(c) (((c) >> 8) & 0xFF)
@@ -71,26 +73,108 @@ VOID conn_scanlines(ConnSurface *s, UINT32 opacity_255);
 VOID conn_vignette(ConnSurface *s, UINT32 max_opacity_255);
 ConnColor conn_contrast(ConnColor fill);
 
-UINT8 conn_efi_fg(ConnColor c);
-UINT8 conn_efi_bg(ConnColor c);
+#include "conn_efi.h"
 
 UINT8 conn_efi_inverse_fg(UINT8 bg_index);
 
+// An RGBA picture drawn over the text grid. Pixels run row-major and are
+// stored as run-length records of CONN_IMAGE_RECORD bytes: a run length
+// (1..255 pixels) then the red, green, blue and alpha of every pixel in it.
+// conn/tools/bake_image.py writes these.
+#define CONN_IMAGE_RECORD 5
+typedef struct
+{
+    UINTN w, h;
+    const UINT8 *rle;
+    UINTN rle_len;
+} ConnImage;
+
+// One run of the header wordmark: text in its own ink.
+typedef struct
+{
+    const char *text;
+    ConnColor ink;
+} ConnWordPart;
+
+#define CONN_WORDMARK_PARTS 3
+#define CONN_HEADER_BRAND_COL 3
+// Cells between the title and the tagline: "BOOT MANAGER . CONN" is 21 wide with its gap.
+#define CONN_HEADER_LABEL_GAP 21
+// The grid row of the first menu entry.
+#define CONN_MENU_FIRST_ROW 4
+#define CONN_SPLASH_COL 50
+#define CONN_SPLASH_ROW 18
+
+// The sample menu the host renderer shows a theme against (the firmware never reads it).
+typedef enum { CONN_PREVIEW_UPSTREAM = 0, CONN_PREVIEW_CLOUDBSD } ConnPreview;
+
+// Colour roles. sel_bg fills the selected row, index numbers the unselected
+// ones, alert marks a failure. The wordmark (an image, text parts, or both in
+// that order) takes the top-left header slot and, when present, the theme-name
+// label gives way to the tagline. splash is an optional
+// image for the bottom right of the menu pane (CONN_SPLASH_COL/ROW).
 typedef struct
 {
     ConnColor bg, frame, text, dim, hi;
+    ConnColor sel_bg, index, alert;
+    ConnEfiPair console[CONN_ROLE_COUNT];
     const char *name;
     BOOLEAN accents;
     BOOLEAN crt;
+    const ConnImage *wordmark_art;
+    UINTN wordmark_art_cols;
+    ConnWordPart wordmark[CONN_WORDMARK_PARTS];
+    const char *tagline;
+    const ConnImage *splash;
+    ConnPreview preview;
 } ConnTextTheme;
+
+// The eight colour roles of a theme, in order: bg frame text dim hi sel_bg index alert.
+#define CONN_THEME_COLOURS(bg_, frame_, text_, dim_, hi_, sel_, index_, alert_) \
+    .bg = (bg_), .frame = (frame_), .text = (text_), .dim = (dim_), .hi = (hi_), \
+    .sel_bg = (sel_), .index = (index_), .alert = (alert_)
+
+// The eight roles as 0xRRGGBB literals.
+#define CONN_THEME_HEX(bg_, frame_, text_, dim_, hi_, sel_, index_, alert_) \
+    CONN_THEME_COLOURS(CONN_HEX(bg_), CONN_HEX(frame_), CONN_HEX(text_), CONN_HEX(dim_), \
+                       CONN_HEX(hi_), CONN_HEX(sel_), CONN_HEX(index_), CONN_HEX(alert_))
+
+// The console pair of a colour: its theme role's, else the framework's, else light gray on black.
+// theme may be NULL.
+UINT8 conn_efi_fg(const ConnTextTheme *theme, ConnColor c);
+UINT8 conn_efi_bg(const ConnTextTheme *theme, ConnColor c);
 
 extern const ConnTextTheme CONN_TXT_EFI;
 extern const ConnTextTheme CONN_TXT_ATARI;
 extern const ConnTextTheme CONN_TXT_PDP;
 extern const ConnTextTheme CONN_TXT_C64;
+extern const ConnTextTheme CONN_TXT_CLOUDBSD;
+extern const ConnTextTheme CONN_TXT_HACKMIAMI;
+extern const ConnTextTheme CONN_TXT_BENDERBSD;
+extern const ConnTextTheme CONN_TXT_WICKVALE;
 
-#define CONN_THEME_COUNT 3
+// Theme ids index conn_themes[] and are stored in NVRAM: never renumber.
+enum
+{
+    CONN_THEME_ATARI = 0,
+    CONN_THEME_PDP,
+    CONN_THEME_C64,
+    CONN_THEME_CLOUDBSD,
+    CONN_THEME_HACKMIAMI,
+    CONN_THEME_BENDERBSD,
+    CONN_THEME_WICKVALE,
+    CONN_THEME_COUNT
+};
 extern const ConnTextTheme *const conn_themes[CONN_THEME_COUNT];
+
+// The theme a fresh install starts in. A release build names another one:
+//   -DCONN_DEFAULT_THEME=CLOUDBSD   (EDK2: build -D CONN_DEFAULT_THEME=CLOUDBSD)
+#ifndef CONN_DEFAULT_THEME
+#define CONN_DEFAULT_THEME ATARI
+#endif
+#define CONN_THEME_ID_PASTE(n) CONN_THEME_##n
+#define CONN_THEME_ID(n) CONN_THEME_ID_PASTE(n)
+#define CONN_DEFAULT_THEME_ID CONN_THEME_ID(CONN_DEFAULT_THEME)
 
 #define CONN_AMBER CONN_RGB(0xFF, 0x99, 0x33)
 #define CONN_GOLD CONN_RGB(0xFF, 0xCC, 0x66)
@@ -283,6 +367,10 @@ typedef struct
 typedef struct
 {
     ConnCell cell[CONN_ROWS][CONN_COLS];
+    // Set by the menu screen only: widget and screensaver grids never carry art.
+    BOOLEAN draw_art;
+    // The theme the grid was cleared with: its colours' console pairs.
+    const ConnTextTheme *theme;
 } ConnGrid;
 
 VOID conn_build_text_grid(ConnGrid *g, const ConnEntryList *list, const ConnModel *model,

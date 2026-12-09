@@ -22,4 +22,17 @@ static __attribute__((unused)) ConnEvent ev_digit(INTN d)
     return e;
 }
 
+// An entry list of n entries named "OS 1".."OS n", with nothing else filled in.
+static __attribute__((unused)) void mklist(ConnEntryList *l, UINTN n)
+{
+    memset(l, 0, sizeof *l);
+    l->count = n;
+    l->default_index = 0;
+    l->allow_autoboot = (n > 0);
+    for (UINTN i = 0; i < n; i++) {
+        snprintf(l->entry[i].name, sizeof l->entry[i].name, "OS %lu", (unsigned long)(i + 1));
+        l->entry[i].accent = CONN_ICE;
+    }
+}
+
 #endif

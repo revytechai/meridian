@@ -113,6 +113,15 @@
     conn/core/widget_list.c
     conn/core/widget_panel.c
     conn/core/text_gop.c
+    conn/core/themes.c
+    conn/core/theme_cloudbsd.c
+    conn/core/mark_cloudbsd.c
+    conn/core/theme_hackmiami.c
+    conn/core/theme_benderbsd.c
+    conn/core/mark_benderbsd.c
+    conn/core/theme_wickvale.c
+    conn/core/mark_wickvale.c
+    conn/core/hackmiami_wordmark.c
     conn/efi/text_conout.c
     conn/efi/pointer.c
     conn/core/ui.c

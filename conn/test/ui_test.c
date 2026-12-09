@@ -4,21 +4,12 @@
 #include "conn_core.h"
 #include <stdio.h>
 #include <string.h>
+#include "conn_test_helpers.h"
 
 static int fails = 0;
 #define CHECK(c, msg) do { if (!(c)) { printf("  FAIL: %s\n", msg); fails++; } } while (0)
 
 #define BOOT_SCROLL_COL 58
-
-static void mklist(ConnEntryList *l, UINTN n) {
-    memset(l, 0, sizeof *l);
-    l->count = n; l->default_index = 0; l->allow_autoboot = (n > 0);
-    for (UINTN i = 0; i < n; i++) {
-        snprintf(l->entry[i].name, sizeof l->entry[i].name, "OS %lu", (unsigned long)(i + 1));
-        l->entry[i].sub[0] = 0; l->entry[i].part[0] = 0; l->entry[i].loader[0] = 0;
-        l->entry[i].accent = CONN_ICE; l->entry[i].locked = FALSE;
-    }
-}
 
 static int selected_screen_row(const ConnGrid *g) {
     int found = -1, hits = 0;
@@ -76,6 +67,12 @@ int main(void) {
     CHECK(model.ui.selected == 2, "init selects default_index");
     CHECK(model.ui.autoboot && !model.ui.cancelled, "init arms auto-boot");
     CHECK(model.ui.countdown_s == CONN_AUTOBOOT_SECONDS, "init countdown = 5");
+
+    // The header spinner draws globe_frame; init has to set it, because a
+    // caller that never ticked would otherwise paint whatever the stack held.
+    memset(&model, 0xFF, sizeof model);
+    conn_model_init(&model, &l);
+    CHECK(model.globe_frame == 0, "init resets the header spinner frame");
 
     conn_model_init(&model, &l);
     CHECK(conn_update(&model, &l, conn_event_key(CONN_KEY_DOWN, 0)) == CONN_ACT_REDRAW, "down redraws");
